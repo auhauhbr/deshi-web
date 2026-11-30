@@ -1,86 +1,17 @@
+import { getStoredUser } from '../../services/authService.js'
+import { getProgramSelectionContext, writeProgramDraft } from '../../services/programDraft.js'
 import { useEffect, useRef, useState } from 'react'
 import { Navigate, useLocation, useNavigate, useParams } from 'react-router-dom'
 import { ArrowRight, Check, Dumbbell, Target } from 'lucide-react'
 import PageAppBar from '../../components/PageAppBar.jsx'
 import ExerciseMedia from '../../components/ExerciseMedia.jsx'
-import { useModalidadesCatalogo } from '../../hooks/useModalidadesCatalogo.js'
 import { listarAtividades } from '../../services/atividades.service.js'
-import { buscarCamposAtividade, definirCamposAtividade, criarConfiguracaoAtividade } from '../../services/configuracoes-atividades.service.js'
+import { buscarCamposAtividade, criarConfiguracaoAtividade } from '../../services/configuracoes-atividades.service.js'
 import { METRICAS_ATIVIDADE, UNIDADES_ATIVIDADE, validarValoresAtividade } from '../../utils/metricas-atividade.js'
+import DefinirInformacoes from './DefinirInformacoes.jsx'
 import './ConfigurarAtividade.css'
 
 const SEM_DEFINICAO = 'Defina os campos da atividade antes de configurá-la.'
-
-function DefinirInformacoes({ atividadeId, onDefined }) {
-  const [selected, setSelected] = useState({})
-  const [saving, setSaving] = useState(false)
-  const [error, setError] = useState('')
-  const pending = useRef(null)
-  useEffect(() => () => pending.current?.abort(), [])
-
-  async function handleSubmit(event) {
-    event.preventDefault()
-    if (pending.current) return
-    const campos = Object.entries(selected).map(([chave, obrigatorio]) => {
-      const { tipo, unidade, min } = METRICAS_ATIVIDADE[chave]
-      return { chave, tipo, unidade, min, obrigatorio }
-    })
-    if (!campos.length) {
-      setError('Escolha pelo menos uma informação para a atividade.')
-      event.currentTarget.querySelector('input')?.focus()
-      return
-    }
-    const controller = new AbortController()
-    pending.current = controller
-    setSaving(true)
-    setError('')
-    try {
-      await definirCamposAtividade(atividadeId, campos, controller.signal)
-      if (!controller.signal.aborted) onDefined()
-    } catch (failure) {
-      if (!controller.signal.aborted) setError(failure.message)
-    } finally {
-      pending.current = null
-      if (!controller.signal.aborted) setSaving(false)
-    }
-  }
-
-  return (
-    <form className="definition-form" onSubmit={handleSubmit} aria-busy={saving}>
-      <fieldset className="metric-options" disabled={saving} aria-describedby="definition-help">
-        <legend>Definir informações da atividade</legend>
-        <p id="definition-help" className="activity-form-help">Escolha o que deseja informar e o que será obrigatório. Depois de salvar, essa escolha não poderá ser editada.</p>
-        <div className="metric-selection-summary"><strong>{Object.keys(selected).length}</strong><span>{Object.keys(selected).length === 1 ? 'campo selecionado' : 'campos selecionados'}</span></div>
-        {Object.entries(METRICAS_ATIVIDADE).map(([chave, metrica]) => (
-          <div className="metric-option" key={chave}>
-            <label htmlFor={`choose-${chave}`}>
-              <input id={`choose-${chave}`} type="checkbox" checked={Object.hasOwn(selected, chave)} onChange={(event) => {
-                const checked = event.target.checked
-                setSelected((current) => {
-                  const next = { ...current }
-                  if (checked) next[chave] = false
-                  else delete next[chave]
-                  return next
-                })
-                setError('')
-              }} />
-              {metrica.label}
-            </label>
-            {Object.hasOwn(selected, chave) && (
-              <label className="metric-required" htmlFor={`required-${chave}`}>
-                <input id={`required-${chave}`} type="checkbox" checked={selected[chave]} aria-label={`${metrica.label}: obrigatório`} onChange={(event) => setSelected((current) => ({ ...current, [chave]: event.target.checked }))} />
-                Obrigatório
-              </label>
-            )}
-          </div>
-        ))}
-      </fieldset>
-      {error && <p className="feedback error" role="alert">{error}</p>}
-      {saving && <p className="catalog-status" role="status">Salvando informações...</p>}
-      <button className="primary-button" type="submit" disabled={saving}>{saving ? 'Salvando...' : 'Salvar informações'}</button>
-    </form>
-  )
-}
 
 function ValoresAtividade({ atividade, campos, programContext, onProgramConfigured }) {
   const atividadeId = atividade.id
@@ -197,15 +128,17 @@ function CamposAtividade({ atividade, programContext, onProgramConfigured }) {
 }
 
 function ConfigurarAtividade({ atividadeId, programContext, returnTo }) {
-  const catalogo = useModalidadesCatalogo()
   const navigate = useNavigate()
+  const selection = programContext.atividadeSelecionada
+  const programModalidadeId = programContext.programDraft.modalidadeId
+  const selectedActivity = selection?.id === atividadeId && selection.modalidadeId === programModalidadeId ? selection : null
   const [state, setState] = useState({ phase: 'loading' })
   const [attempt, setAttempt] = useState(0)
-  const programModalidadeId = programContext?.programDraft?.modalidadeId
 
   useEffect(() => {
+    if (selectedActivity) return undefined
     const controller = new AbortController()
-    listarAtividades({}, controller.signal)
+    listarAtividades({ modalidadeId: programModalidadeId }, controller.signal, { skipGlobalLoading: true })
       .then((atividades) => {
         if (controller.signal.aborted) return
         const atividade = atividades.find((item) => item.id === atividadeId)
@@ -217,40 +150,41 @@ function ConfigurarAtividade({ atividadeId, programContext, returnTo }) {
         if (!controller.signal.aborted) setState({ phase: error.status === 404 ? 'not-found' : 'error', error: error.message })
       })
     return () => controller.abort()
-  }, [atividadeId, attempt, programModalidadeId])
+  }, [atividadeId, attempt, programModalidadeId, selectedActivity])
 
   function finishProgramConfiguration(atividade) {
-    const { programDraft, returnTo } = programContext
+    const { programDraft, returnTo, draftKey, selectionPath } = programContext
+    if (atividade.modalidadeId !== programDraft.modalidadeId || programDraft.atividades.some((item) => item.atividadeId === atividade.id)) return
     const activities = [...programDraft.atividades, {
       ...atividade,
       atividadeId: atividade.id,
       ordem: programDraft.atividades.length + 1,
     }]
-    navigate(returnTo, { replace: true, state: { programDraft: { ...programDraft, atividades: activities }, addedActivityId: atividade.id } })
+    writeProgramDraft(draftKey, { ...programDraft, atividades: activities })
+    navigate(returnTo, { replace: true, state: { addedActivityId: atividade.id, selectionSearch: new URL(selectionPath || '/atividades', window.location.origin).search } })
   }
 
-  const selectionPath = programContext?.selectionPath
-  const handleBack = programContext && selectionPath
-    ? () => navigate(selectionPath, { state: { programDraft: programContext.programDraft, returnTo: programContext.returnTo } })
-    : undefined
+  const { selectionPath, ownerId, studentId, modalityName } = programContext
+  const handleBack = () => navigate(selectionPath || '/atividades', { replace: true, state: { ownerId, studentId, returnTo, modalityName } })
+  const activity = selectedActivity || state.atividade
+  const phase = selectedActivity ? 'ready' : state.phase
 
   return (
     <main className="configure-activity-page">
       <div className="configure-activity-page__container">
         <PageAppBar title={programContext ? 'Metas da atividade' : 'Configurar atividade'} backTo={programContext ? '/atividades' : returnTo} backLabel={programContext ? 'Voltar à seleção' : 'Voltar para a biblioteca'} onBack={handleBack} />
         {programContext && <section className="configure-activity-context" aria-label="Programa em edição"><span className="configure-activity-context__icon"><Dumbbell size={19} aria-hidden="true" /></span><span className="configure-activity-context__copy"><span>Programa em edição</span><strong>{programContext.programDraft.nome || 'Novo programa'}</strong></span><span className="configure-activity-context__status">Rascunho</span></section>}
-        {state.phase === 'loading' && <div className="empty-state" role="status"><span className="loading-dot" aria-hidden="true" />Carregando atividade...</div>}
-        {state.phase === 'not-found' && <p className="feedback error" role="alert">Atividade não encontrada.</p>}
-        {state.phase === 'error' && <div className="empty-state"><p className="feedback error" role="alert">{state.error}</p><button className="secondary-button compact-button" type="button" onClick={() => { setState({ phase: 'loading' }); setAttempt((value) => value + 1) }}>Tentar novamente</button></div>}
-        {state.phase === 'ready' && (
+        {phase === 'loading' && <div className="empty-state" role="status"><span className="loading-dot" aria-hidden="true" />Carregando atividade...</div>}
+        {phase === 'not-found' && <p className="feedback error" role="alert">Atividade não encontrada.</p>}
+        {phase === 'error' && <div className="empty-state"><p className="feedback error" role="alert">{state.error}</p><button className="secondary-button compact-button" type="button" onClick={() => { setState({ phase: 'loading' }); setAttempt((value) => value + 1) }}>Tentar novamente</button></div>}
+        {phase === 'ready' && (
           <>
             <section className="configuration-heading" aria-label="Atividade selecionada">
-              <span className="configuration-heading__media">{state.atividade.midiaUrl ? <ExerciseMedia src={state.atividade.midiaUrl} alt={`Demonstração de ${state.atividade.nome}`} preview className="configuration-heading__media-content" fallback={<Dumbbell size={23} aria-hidden="true" />} /> : <Dumbbell size={23} aria-hidden="true" />}</span>
-              <div className="configuration-heading__copy"><h2>{state.atividade.nome}</h2><p>{[catalogo.modalidades.find((item) => item.id === state.atividade.modalidadeId)?.nome ?? (catalogo.loading ? 'Carregando modalidade...' : 'Modalidade indisponível'), state.atividade.grupoMuscular].filter(Boolean).join(' · ')}</p></div>
+              <span className="configuration-heading__media">{activity.midiaUrl ? <ExerciseMedia src={activity.midiaUrl} alt={`Demonstração de ${activity.nome}`} preview className="configuration-heading__media-content" fallback={<Dumbbell size={23} aria-hidden="true" />} /> : <Dumbbell size={23} aria-hidden="true" />}</span>
+              <div className="configuration-heading__copy"><h2>{activity.nome}</h2><p>{[modalityName || 'Modalidade do programa', activity.grupoMuscular].filter(Boolean).join(' · ')}</p></div>
               {programContext && <span className="configuration-heading__position">Atividade {programContext.programDraft.atividades.length + 1}</span>}
             </section>
-            {catalogo.error && <div className="catalog-error"><p className="feedback error" role="alert">{catalogo.error}</p><button className="secondary-button compact-button" type="button" onClick={catalogo.retry}>Recarregar modalidades</button></div>}
-            <CamposAtividade atividade={state.atividade} programContext={programContext} onProgramConfigured={finishProgramConfiguration} />
+            <CamposAtividade atividade={activity} programContext={programContext} onProgramConfigured={finishProgramConfiguration} />
           </>
         )}
       </div>
@@ -261,11 +195,7 @@ function ConfigurarAtividade({ atividadeId, programContext, returnTo }) {
 export default function ConfigurarAtividadePage() {
   const { id } = useParams()
   const location = useLocation()
-  const programDraft = location.state?.programDraft
-  const programContext = programDraft && location.state?.returnTo
-    ? { programDraft, returnTo: location.state.returnTo, selectionPath: location.state.selectionPath }
-    : null
+  const programContext = getProgramSelectionContext(location.state, getStoredUser()?.id)
   if (!programContext) return <Navigate to="/biblioteca" replace />
-  const returnTo = location.state?.returnTo || '/atividades'
-  return <ConfigurarAtividade key={id} atividadeId={id} programContext={programContext} returnTo={returnTo} />
+  return <ConfigurarAtividade key={id} atividadeId={id} programContext={programContext} returnTo={programContext.returnTo} />
 }

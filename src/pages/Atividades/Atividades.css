@@ -94,11 +94,8 @@
 }
 
 .activity-program-context__copy { display: grid; gap: 3px; min-width: 0; }
-.activity-program-context__copy > span,
-.activity-program-context__count > span { color: var(--color-professional-muted); font-size: .78rem; }
+.activity-program-context__copy > span { color: var(--color-professional-muted); font-size: .78rem; }
 .activity-program-context__copy strong { overflow: hidden; font-size: 1rem; text-overflow: ellipsis; white-space: nowrap; }
-.activity-program-context__count { display: grid; justify-items: end; gap: 2px; }
-.activity-program-context__count strong { color: var(--color-professional-forest); font-size: 1.2rem; font-variant-numeric: tabular-nums; }
 
 .activity-browser-heading {
   display: flex;
@@ -219,7 +216,7 @@
 .activity-description { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; margin-top: 4px; }
 .activity-actions { display: flex; align-items: center; gap: 12px; }
 .activity-origin { border-radius: 999px; padding: 5px 9px; background: var(--color-professional-surface-secondary); color: var(--color-professional-muted); font-size: .72rem; white-space: nowrap; }
-.activity-origin-mine { background: var(--color-professional-green-light); color: var(--color-professional-forest); }
+.activity-custom-label { font-size: .69rem; color: var(--color-professional-green); font-weight: 650; }
 .activity-add-label { display: inline-flex; align-items: center; gap: 6px; color: var(--color-professional-forest); font-size: .83rem; font-weight: 700; white-space: nowrap; }
 .activity-add-label svg { transition: transform .18s ease; }
 .activity-row--button:hover .activity-add-label svg { transform: translateX(2px); }
@@ -282,4 +279,131 @@
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { scroll-behavior: auto !important; animation-duration: .01ms !important; transition-duration: .01ms !important; }
+}
+
+.activity-selection-row {
+  display: flex;
+  align-items: stretch;
+  flex-wrap: wrap;
+  gap: .45rem;
+}
+
+.activity-selection-row .activity-row { flex: 1; min-width: 0; }
+.activity-selection-row .is-selected {
+  border-color: var(--color-professional-green);
+  background: var(--color-professional-green-light);
+}
+
+.activity-selection-preview {
+  display: grid;
+  flex: 0 0 44px;
+  place-items: center;
+  align-self: center;
+  min-height: 44px;
+  border: 1px solid var(--color-professional-border);
+  border-radius: .65rem;
+  color: var(--color-professional-green);
+}
+
+.activity-selection-preview:focus-visible {
+  outline: 2px solid var(--color-border-focus);
+  outline-offset: 2px;
+}
+
+.activity-selection-footer {
+  position: sticky;
+  bottom: calc(var(--app-bottom-nav-height, 4.65rem) + .5rem);
+  z-index: 5;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: .55rem;
+  margin-top: 1rem;
+  padding: .65rem;
+  border: 1px solid var(--color-professional-border);
+  border-radius: .8rem;
+  background: var(--color-surface);
+  box-shadow: var(--shadow-dropdown);
+}
+
+.activity-selection-footer p { margin: 0; font-size: var(--font-size-sm); }
+@media (max-width: 460px) {
+  .activity-selection-row .activity-origin { display: none; }
+  .activity-selection-row .activity-name { white-space: normal; overflow-wrap: anywhere; }
+}
+
+@media (max-height: 500px) {
+  .activity-selection-footer { position: static; }
+}
+
+.is-program-picker .activity-program-context {
+  grid-template-columns: auto minmax(0, 1fr);
+  margin-block: .65rem .9rem;
+  padding: .65rem;
+}
+
+.activity-selection-row .is-selected { box-shadow: inset 0 0 0 1px var(--color-professional-green); }
+.activity-selection-row .is-added { background: var(--color-surface-secondary); }
+.activity-selection-row .activity-row:focus-visible {
+  z-index: 2;
+  outline: 2px solid var(--color-border-focus);
+  outline-offset: 2px;
+}
+.is-program-picker .activity-selection-row :focus-visible {
+  scroll-margin-bottom: calc(var(--app-bottom-nav-height, 4.65rem) + 7rem);
+}
+
+.activity-selection-totals {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .3rem .85rem;
+  font-size: var(--font-size-sm);
+  color: var(--color-professional-muted);
+}
+.activity-selection-totals strong { color: var(--color-professional-ink); font-variant-numeric: tabular-nums; }
+.activity-selection-confirm {
+  min-height: 44px;
+  padding: .55rem .9rem;
+  border-radius: .65rem;
+  background: var(--color-professional-forest);
+  color: var(--color-text-inverse);
+  font-weight: 700;
+  cursor: pointer;
+}
+:root[data-theme="dark"] .activity-selection-confirm:not(:disabled) { color: var(--color-text-on-primary); }
+.activity-selection-confirm:focus-visible { outline: 2px solid var(--color-border-focus); outline-offset: 2px; }
+.activity-selection-confirm:disabled {
+  cursor: not-allowed;
+  background: var(--color-surface-secondary);
+  color: var(--color-professional-muted);
+  border: 1px solid var(--color-professional-border);
+}
+
+.activity-personalize-link {
+  display: inline-flex;
+  align-items: center;
+  gap: .4rem;
+  min-height: 44px;
+  margin-inline-start: .65rem;
+  padding-inline: .4rem;
+  color: var(--color-professional-forest);
+  font-size: var(--font-size-sm);
+  font-weight: 650;
+  text-decoration: underline;
+  text-underline-offset: .2em;
+}
+.activity-personalize-link:focus-visible { outline: 2px solid var(--color-border-focus); outline-offset: 2px; }
+.activity-selection-row .activity-personalize-link { flex-basis: calc(100% - .65rem); }
+.activity-selection-footer .activity-choose-copy { min-height: 44px; }
+
+@media (max-width: 460px) {
+  .activity-selection-totals { font-size: .76rem; }
+  .activity-selection-footer { gap: .35rem; }
+  .activity-selection-confirm { width: 100%; }
+  .activity-selection-row .activity-row { grid-template-columns: 2.5rem minmax(0, 1fr); gap: .45rem; min-height: 56px; padding: .45rem; }
+  .activity-selection-row .activity-thumbnail { width: 2.5rem; height: 2.5rem; grid-row: span 2; }
+  .activity-selection-row .activity-actions { grid-column: 2; }
+  .activity-selection-row .activity-add-label { font-size: .75rem; }
+  .activity-selection-row .activity-name { font-size: .85rem; margin-bottom: .15rem; }
 }

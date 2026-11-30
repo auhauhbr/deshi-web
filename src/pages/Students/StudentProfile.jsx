@@ -1,3 +1,4 @@
+import ModalityIcon from '../../components/ModalityIcon.jsx'
 import { useEffect, useState } from 'react'
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
 import { ArrowLeft, ArrowRight, CalendarDays, Check, Clock3, Dumbbell, Mail, MessageSquareText } from 'lucide-react'
@@ -5,6 +6,8 @@ import WeightTrendChart from '../../components/WeightTrendChart.jsx'
 import FadeContent from '../../components/FadeContent.jsx'
 import SlideTextButton from '../../components/kokonutui/slide-text-button.jsx'
 import { getProfessionalStudentDashboard } from '../../services/studentDashboardService.js'
+import { getStoredUser } from '../../services/authService.js'
+import { programDraftKey, readProgramDraft } from '../../services/programDraft.js'
 import { getAgeInfo } from '../../utils/userAge.js'
 import './StudentProfile.css'
 
@@ -76,6 +79,8 @@ function StudentProfilePage() {
   const student = dashboard?.student
   const sessions = dashboard?.sessions || []
   const programs = dashboard?.programs || []
+  const professionalId = getStoredUser()?.id
+  const hasNewDraft = Boolean(readProgramDraft(programDraftKey(professionalId, studentId)))
   const completedSessions = sessions.filter((session) => session.status === 'COMPLETED')
   const [now] = useState(() => new Date())
   const todayKey = getDateKey(now)
@@ -196,10 +201,13 @@ function StudentProfilePage() {
 
           <section className="student-detail-section">
             <div className="student-detail-section__heading"><div><p className="students-eyebrow">PRESCRIÇÃO</p><h2>Programas de treino</h2></div><span className="student-detail-count">{programs.length}</span></div>
-            {programs.length ? <FadeContent className="student-program-list" trigger="mount" duration={0.36} stagger={0.045}>{programs.map((program, index) => <Link className="student-program-card" key={program.id} to={`/alunos/${studentId}/programas/${program.id}/editar`} aria-label={`Editar programa ${program.nome}`}>
-              <span className={`student-program-card__mark student-program-card__mark--${index % 4}`}><Dumbbell size={19} aria-hidden="true" />{(program.iconeUrl || program.iconUrl) && <img src={program.iconeUrl || program.iconUrl} alt="" onError={(event) => { event.currentTarget.style.opacity = '0' }} />}</span><span className="student-program-card__copy"><strong>{program.nome}</strong><span>{program.atividades?.length || 0} {(program.atividades?.length || 0) === 1 ? 'atividade' : 'atividades'}{program.modalidade?.nome ? ` · ${program.modalidade.nome}` : ''}</span></span><span className="student-program-card__meta"><span>Criado em</span><strong>{formatDate(program.criadoEm || program.createdAt)}</strong></span><span className="student-program-card__action" aria-hidden="true">Editar <ArrowRight size={15} /></span>
-            </Link>)}</FadeContent> : <div className="student-detail-empty"><span className="student-detail-empty__icon" aria-hidden="true"><Dumbbell size={19} /></span><strong>Nenhum programa por aqui</strong><span>Crie o primeiro treino deste aluno para começar o acompanhamento.</span></div>}
-            <SlideTextButton className="student-add-program" text="Adicionar treino" hoverText="Montar novo programa" to={`/alunos/${studentId}/programas/novo`} animateIn={false} />
+            {programs.length ? <FadeContent className="student-program-list" trigger="mount" duration={0.36} stagger={0.045}>{programs.map((program, index) => {
+              const hasDraft = Boolean(readProgramDraft(programDraftKey(professionalId, studentId, program.id)))
+              return <Link className="student-program-card" key={program.id} to={`/alunos/${studentId}/programas/${program.id}/editar`} aria-label={hasDraft ? `Retomar rascunho de ${program.nome}` : `Editar programa ${program.nome}`}>
+              <span className={`student-program-card__mark student-program-card__mark--${index % 4}`}><ModalityIcon modalityId={program.modalidadeId} modalityName={program.modalidade?.nome} size={19} />{(program.iconeUrl || program.iconUrl) && <img src={program.iconeUrl || program.iconUrl} alt="" onError={(event) => { event.currentTarget.style.opacity = '0' }} />}</span><span className="student-program-card__copy"><strong>{program.nome}</strong><span>{program.atividades?.length || 0} {(program.atividades?.length || 0) === 1 ? 'atividade' : 'atividades'}{program.modalidade?.nome ? ` · ${program.modalidade.nome}` : ''}</span></span><span className="student-program-card__meta"><span>Criado em</span><strong>{formatDate(program.criadoEm || program.createdAt)}</strong></span><span className="student-program-card__action" aria-hidden="true">{hasDraft ? 'Retomar' : 'Editar'} <ArrowRight size={15} /></span>
+              </Link>
+            })}</FadeContent> : <div className="student-detail-empty"><span className="student-detail-empty__icon" aria-hidden="true"><Dumbbell size={19} /></span><strong>Nenhum programa por aqui</strong><span>Crie o primeiro treino deste aluno para começar o acompanhamento.</span></div>}
+            <SlideTextButton className="student-add-program" text={hasNewDraft ? 'Retomar rascunho' : 'Adicionar treino'} hoverText={hasNewDraft ? 'Continuar montagem' : 'Montar novo programa'} to={`/alunos/${studentId}/programas/novo`} animateIn={false} />
           </section>
 
           <section className="student-detail-section">

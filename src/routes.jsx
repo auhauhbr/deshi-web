@@ -8,9 +8,11 @@ import LandingPage from './pages/Landing/Landing.jsx'
 import ModalidadesPage from './pages/Modalidades/Modalidades.jsx'
 import StudentsPage from './pages/Students/Students.jsx'
 import StudentProfilePage from './pages/Students/StudentProfile.jsx'
+import WorkoutTemplates from './pages/TrainingProgram/WorkoutTemplates.jsx'
 import TrainingProgramEditorPage from './pages/TrainingProgram/TrainingProgramEditor.jsx'
 import AtividadesPage from './pages/Atividades/Atividades.jsx'
 import NovaAtividadePage from './pages/NovaAtividade/NovaAtividade.jsx'
+import PersonalizarAtividadePage from './pages/PersonalizarAtividade/PersonalizarAtividade.jsx'
 import ConfigurarAtividadePage from './pages/ConfigurarAtividade/ConfigurarAtividade.jsx'
 import BibliotecaPage from './pages/Biblioteca/Biblioteca.jsx'
 import ProfessionalProfilePage from './pages/ProfessionalProfile/ProfessionalProfile.jsx'
@@ -41,9 +43,13 @@ function AppRoutes() {
         <Route path="/perfil" element={<ProfessionalProfilePage />} />
         <Route path="/atividades/nova" element={<NovaAtividadePage />} />
         <Route path="/atividades/:id/editar" element={<NovaAtividadePage />} />
+        <Route path="/atividades/:id/personalizar" element={<PersonalizarAtividadePage />} />
         <Route path="/atividades/:id/configurar" element={<ConfigurarAtividadePage />} />
         <Route path="/alunos" element={<StudentsPage />} />
         <Route path="/alunos/:studentId" element={<StudentProfilePage />} />
+        <Route path="/modelos" element={<WorkoutTemplates />} />
+        <Route path="/modelos/novo" element={<TrainingProgramEditorPage isTemplate />} />
+        <Route path="/modelos/:templateId/editar" element={<TrainingProgramEditorPage isTemplate />} />
         <Route path="/alunos/:studentId/programas/novo" element={<TrainingProgramEditorPage />} />
         <Route path="/alunos/:studentId/programas/:programId/editar" element={<TrainingProgramEditorPage />} />
         <Route path="/professional/sessions/:sessionId" element={<ProfessionalSessionDetails />} />

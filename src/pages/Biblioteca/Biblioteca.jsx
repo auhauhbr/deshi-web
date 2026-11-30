@@ -2,9 +2,12 @@ import { useEffect, useMemo, useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { Check, Dumbbell, ListFilter, Plus, Search, SlidersHorizontal, X } from 'lucide-react'
 import ActivityListItem from '../../components/ActivityListItem.jsx'
+import ActivityCopyFeedback from '../../components/ActivityCopyFeedback.jsx'
 import Loader from '../../components/kokonutui/loader.jsx'
 import { listarAtividades } from '../../services/atividades.service.js'
-import { getMinhasModalidades } from '../../services/modalidades.service.js'
+import { useModalidadesCatalogo } from '../../hooks/useModalidadesCatalogo.js'
+import { useActivityFilters } from '../../hooks/useActivityFilters.js'
+import ModalidadesEmpty from '../../components/ModalidadesEmpty.jsx'
 import '../Atividades/Atividades.css'
 import './Biblioteca.css'
 
@@ -19,31 +22,25 @@ function labelGroup(group) {
 export default function BibliotecaPage() {
   const location = useLocation()
   const navigate = useNavigate()
-  const [modalities, setModalities] = useState({ phase: 'loading', data: [], error: '' })
+  const modalities = useModalidadesCatalogo({ includeGlobal: 'when-empty' })
+  const filters = useActivityFilters()
+  const search = filters.search
+  const modalityId = modalities.modalidades.some((item) => item.id === filters.modalityId) ? filters.modalityId : ''
+  const muscleGroup = filters.group
+  const onlyMine = filters.onlyMine
+  const onlyStandard = !onlyMine && filters.onlyStandard
+  const canSearch = !modalities.loading && !modalities.error && modalities.modalidades.length > 0
+  const returnTo = `${location.pathname}${location.search}`
   const [activities, setActivities] = useState({ key: null, data: [], error: '' })
-  const [search, setSearch] = useState('')
-  const [modalityId, setModalityId] = useState('')
-  const [muscleGroup, setMuscleGroup] = useState('')
-  const [onlyMine, setOnlyMine] = useState(false)
   const [attempt, setAttempt] = useState(0)
-  const [modalitiesAttempt, setModalitiesAttempt] = useState(0)
   const [created] = useState(Boolean(location.state?.atividadeCriada))
+  const [personalized] = useState(location.state?.personalizedActivity)
+  const [copiedHabits] = useState(location.state?.copiedHabits)
   const requestKey = JSON.stringify([search.trim(), modalityId, attempt])
-  const loading = activities.key !== requestKey
+  const loading = canSearch && activities.key !== requestKey
 
   useEffect(() => {
-    const controller = new AbortController()
-    getMinhasModalidades(controller.signal, { skipGlobalLoading: true })
-      .then((data) => {
-        if (!controller.signal.aborted) setModalities({ phase: 'ready', data, error: '' })
-      })
-      .catch((error) => {
-        if (!controller.signal.aborted) setModalities({ phase: 'error', data: [], error: error.message })
-      })
-    return () => controller.abort()
-  }, [modalitiesAttempt])
-
-  useEffect(() => {
+    if (!canSearch) return undefined
     const controller = new AbortController()
     const timer = setTimeout(() => {
       listarAtividades({ busca: search, modalidadeId: modalityId }, controller.signal, { skipGlobalLoading: true })
@@ -58,29 +55,31 @@ export default function BibliotecaPage() {
       clearTimeout(timer)
       controller.abort()
     }
-  }, [search, modalityId, requestKey])
+  }, [search, modalityId, requestKey, canSearch])
 
   useEffect(() => {
-    if (location.state?.atividadeCriada) {
-      navigate('/biblioteca', { replace: true, state: null })
+    if (location.state?.atividadeCriada || location.state?.personalizedActivity) {
+      navigate(returnTo, { replace: true, state: null })
     }
-  }, [location.state, navigate])
+  }, [location.state, navigate, returnTo])
 
-  const modalityNames = useMemo(() => new Map(modalities.data.map((item) => [item.id, item.nome])), [modalities.data])
+  const modalityNames = useMemo(() => new Map(modalities.modalidades.map((item) => [item.id, item.nome])), [modalities.modalidades])
   const availableActivities = useMemo(() => {
-    const modalityIds = new Set(modalities.data.map((item) => item.id))
+    const modalityIds = new Set(modalities.modalidades.map((item) => item.id))
     return activities.data.filter((item) => modalityIds.has(item.modalidadeId))
-  }, [activities.data, modalities.data])
+  }, [activities.data, modalities.modalidades])
   const muscleGroups = useMemo(() => [...new Map(availableActivities
     .map((item) => item.grupoMuscular?.trim())
     .filter(Boolean)
     .map((group) => [normalizeGroup(group), group])).values()]
     .sort((first, second) => first.localeCompare(second, 'pt-BR')), [availableActivities])
   const visibleActivities = useMemo(() => availableActivities
-    .filter((item) => (!onlyMine || item.origem === 'PERSONALIZADA') && (!muscleGroup || normalizeGroup(item.grupoMuscular) === normalizeGroup(muscleGroup))), [availableActivities, muscleGroup, onlyMine])
+    .filter((item) => (!onlyMine || item.origem === 'PERSONALIZADA') && (!onlyStandard || item.origem === 'PADRAO') && (!muscleGroup || normalizeGroup(item.grupoMuscular) === normalizeGroup(muscleGroup))), [availableActivities, muscleGroup, onlyMine, onlyStandard])
   const mineCount = useMemo(() => availableActivities.filter((item) => item.origem === 'PERSONALIZADA').length, [availableActivities])
-  const activeFilters = Boolean(search.trim() || modalityId || muscleGroup || onlyMine)
-  const clearFilters = () => { setSearch(''); setModalityId(''); setMuscleGroup(''); setOnlyMine(false) }
+  const hasSearchFilters = Boolean(search.trim() || muscleGroup)
+  const activeFilters = Boolean(hasSearchFilters || modalityId || onlyMine || onlyStandard)
+  const clearFilters = () => filters.update({ busca: '', modalidadeId: '', grupo: '', minhas: '', origem: '' })
+  const emptyTitle = hasSearchFilters ? 'Nenhum exercício encontrado' : onlyMine ? 'Você ainda não criou atividades' : onlyStandard ? 'Nenhuma atividade do catálogo nesta seleção' : modalityId ? 'Nenhum exercício cadastrado nesta modalidade' : 'Nenhum exercício cadastrado nas suas modalidades'
 
   return (
     <div className="activities-page-shell library-page-shell">
@@ -89,20 +88,25 @@ export default function BibliotecaPage() {
           <div>
             <h1>Biblioteca de atividades</h1>
             <p>Exercícios disponíveis para as modalidades que você ensina.</p>
+            <Link className="secondary-button compact-button" to="/modelos">Modelos de treino</Link>
           </div>
-          <Link className="library-create-button" to="/atividades/nova" state={{ returnTo: '/biblioteca' }}>
+          {canSearch && <Link className="library-create-button" to="/atividades/nova" state={{ returnTo }}>
             <Plus size={18} aria-hidden="true" /> Criar atividade
-          </Link>
+          </Link>}
         </header>
 
         {created && <p className="feedback success library-created" role="status"><Check size={17} aria-hidden="true" />Atividade criada e adicionada à sua biblioteca.</p>}
+        {personalized && <p className="feedback success library-created" role="status">
+          Atividade personalizada criada. <Link to={`/biblioteca/atividades/${encodeURIComponent(personalized.id)}`} state={{ returnTo, atividade: personalized }}>Ver {personalized.nome}</Link>
+        </p>}
+        <ActivityCopyFeedback result={copiedHabits} />
 
-        <section className="library-explorer" aria-label="Buscar e filtrar atividades">
+        {canSearch && <section className="library-explorer" aria-label="Buscar e filtrar atividades">
           <div className="activity-search field library-search">
             <label className="visually-hidden" htmlFor="library-search">Buscar atividade</label>
             <Search size={19} aria-hidden="true" />
-            <input id="library-search" type="search" placeholder="Buscar por exercício..." value={search} onChange={(event) => setSearch(event.target.value)} />
-            {search && <button type="button" className="search-clear" aria-label="Limpar busca" onClick={() => setSearch('')}><X size={16} /></button>}
+            <input id="library-search" type="search" placeholder="Buscar por exercício..." value={search} onChange={(event) => filters.update({ busca: event.target.value })} />
+            {search && <button type="button" className="search-clear" aria-label="Limpar busca" onClick={() => filters.update({ busca: '' })}><X size={16} /></button>}
           </div>
 
           <div className="library-filter-heading"><span><SlidersHorizontal size={15} aria-hidden="true" />Filtros</span>{activeFilters && <button type="button" onClick={clearFilters}>Limpar filtros <X size={14} aria-hidden="true" /></button>}</div>
@@ -110,44 +114,48 @@ export default function BibliotecaPage() {
             <div className="library-modality-block">
               <span className="library-control-label">Modalidade</span>
               <div className="activity-filters library-modality-filters" role="group" aria-label="Filtrar por modalidade">
-                <button type="button" className="activity-chip" aria-pressed={!modalityId} onClick={() => setModalityId('')}>Todas</button>
-                {modalities.data.map((modality) => (
-                  <button key={modality.id} type="button" className="activity-chip" aria-pressed={modalityId === modality.id} onClick={() => setModalityId(modality.id)}>{modality.nome}</button>
+                <button type="button" className="activity-chip" aria-pressed={!modalityId} onClick={() => filters.update({ modalidadeId: '', grupo: '' })}>Todas</button>
+                {modalities.modalidades.map((modality) => (
+                  <button key={modality.id} type="button" className="activity-chip" aria-pressed={modalityId === modality.id} onClick={() => filters.update({ modalidadeId: modality.id, grupo: '' })}>{modality.nome}</button>
                 ))}
               </div>
             </div>
             <div className="library-refinements">
               <div className="library-group-filter">
                 <label htmlFor="library-group-filter"><ListFilter size={15} aria-hidden="true" />Grupo muscular</label>
-                <select id="library-group-filter" value={muscleGroup} onChange={(event) => setMuscleGroup(event.target.value)} disabled={loading || muscleGroups.length === 0}>
+                <select id="library-group-filter" value={muscleGroup} onChange={(event) => filters.update({ grupo: event.target.value })} disabled={loading || muscleGroups.length === 0}>
                   <option value="">Todos</option>
                   {muscleGroups.map((group) => <option key={normalizeGroup(group)} value={group}>{labelGroup(group)}</option>)}
                 </select>
               </div>
-              <button type="button" className={`library-mine-filter${onlyMine ? ' is-active' : ''}`} aria-pressed={onlyMine} onClick={() => setOnlyMine((current) => !current)}>
-                <Check size={15} aria-hidden="true" />Minhas <span>{mineCount}</span>
-              </button>
+              <div className="activity-filters library-origin-filters" role="group" aria-label="Origem da atividade">
+                <button type="button" className="activity-chip" aria-pressed={!onlyMine && !onlyStandard} onClick={() => filters.update({ minhas: '', origem: '' })}>Todas as origens</button>
+                <button type="button" className="activity-chip" aria-pressed={onlyStandard} onClick={() => filters.update({ minhas: '', origem: 'padrao' })}>Catálogo padrão</button>
+                <button type="button" className="activity-chip" aria-pressed={onlyMine} onClick={() => filters.update({ minhas: '1', origem: '' })}>Minhas atividades <span aria-hidden="true">({mineCount})</span></button>
+              </div>
             </div>
           </div>
-        </section>
+        </section>}
 
-        {modalities.phase === 'loading' && <p className="catalog-status library-status" role="status">Carregando suas modalidades...</p>}
-        {modalities.phase === 'error' && <div className="empty-state"><p className="feedback error" role="alert">Não foi possível carregar suas modalidades. {modalities.error}</p><button className="secondary-button compact-button" type="button" onClick={() => { setModalities((current) => ({ ...current, phase: 'loading' })); setModalitiesAttempt((value) => value + 1) }}>Tentar novamente</button></div>}
-
-        {modalities.phase === 'ready' && modalities.data.length === 0 ? (
+        {modalities.loading && <p className="catalog-status library-status" role="status">Carregando suas modalidades...</p>}
+        {modalities.error && <div className="empty-state"><p className="feedback error" role="alert">Não foi possível carregar suas modalidades. {modalities.error}</p><button className="secondary-button compact-button" type="button" onClick={modalities.retry}>Tentar novamente</button></div>}
+        {!modalities.loading && !modalities.error && modalities.modalidades.length === 0 && (
           <div className="library-empty-state library-empty-state--setup">
             <span className="library-empty-icon" aria-hidden="true"><Dumbbell size={20} /></span>
-            <h2>Escolha suas modalidades</h2>
-            <p>Depois, você encontrará aqui os exercícios disponíveis para elas.</p>
-            <Link className="secondary-button compact-button" to="/modalidades">Configurar modalidades <span aria-hidden="true">→</span></Link>
+            <ModalidadesEmpty global={modalities.global} returnTo={returnTo} />
           </div>
-        ) : modalities.phase === 'ready' && (
+        )}
+        {canSearch && (
           <section className="library-results" aria-label="Exercícios disponíveis" aria-busy={loading}>
             <div className="library-results-heading"><div><h2>{onlyMine ? 'Minhas atividades' : 'Exercícios'}</h2><p>{onlyMine ? 'Atividades personalizadas por você.' : 'Abra um exercício para ver execução e detalhes.'}</p></div><span>{loading ? '…' : visibleActivities.length}</span></div>
             {loading ? <div className="library-search-loading"><Loader size="sm" title={search.trim() ? 'Buscando exercícios' : 'Carregando biblioteca'} subtitle="Atualizando resultados" /></div>
               : activities.error ? <div className="empty-state"><p className="feedback error" role="alert">{activities.error}</p><button className="secondary-button compact-button" type="button" onClick={() => setAttempt((value) => value + 1)}>Tentar novamente</button></div>
-                : visibleActivities.length ? <ul className="activity-list library-activity-list">{visibleActivities.map((atividade) => <ActivityListItem key={atividade.id} atividade={atividade} modalidade={modalityNames.get(atividade.modalidadeId) || 'Modalidade'} returnTo="/biblioteca" detailPath={`/biblioteca/atividades/${encodeURIComponent(atividade.id)}`} showDetailsLabel />)}</ul>
-                  : <div className="library-empty-state"><h2>{onlyMine ? 'Você ainda não criou atividades' : 'Nenhum exercício encontrado'}</h2><p>{onlyMine ? 'Crie uma atividade personalizada para adicioná-la à sua biblioteca.' : 'Tente outro termo de busca ou ajuste os filtros.'}</p>{onlyMine ? <Link className="secondary-button compact-button" to="/atividades/nova" state={{ returnTo: '/biblioteca' }}>Criar minha primeira atividade <span aria-hidden="true">→</span></Link> : <button className="secondary-button compact-button" type="button" onClick={clearFilters}>Limpar filtros</button>}</div>}
+                : visibleActivities.length ? <ul className="activity-list library-activity-list">{visibleActivities.map((atividade) => <ActivityListItem key={atividade.id} atividade={atividade} modalidade={modalityNames.get(atividade.modalidadeId) || 'Modalidade'} returnTo={returnTo} detailPath={`/biblioteca/atividades/${encodeURIComponent(atividade.id)}`} showDetailsLabel canPersonalize={atividade.origem === 'PADRAO'} />)}</ul>
+                  : <div className="library-empty-state">
+                      <h2>{emptyTitle}</h2>
+                      {hasSearchFilters || onlyStandard ? <button className="secondary-button compact-button" type="button" onClick={clearFilters}>Limpar filtros</button>
+                        : <Link className="secondary-button compact-button" to="/atividades/nova" state={{ returnTo }}>Criar atividade <span aria-hidden="true">→</span></Link>}
+                    </div>}
           </section>
         )}
       </main>

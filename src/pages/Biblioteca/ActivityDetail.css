@@ -18,6 +18,10 @@
 .activity-detail-media { margin: 0 12px; overflow: hidden; border: 1px solid var(--color-professional-border); border-radius: 12px; background: var(--color-professional-surface-secondary); }
 .activity-detail-media__stage { position: relative; display: grid; min-height: 260px; max-height: 600px; aspect-ratio: 16 / 9; place-items: center; overflow: hidden; background: var(--color-surface-dark); }
 .activity-detail-video { display: block; width: 100%; height: 100%; max-height: 600px; object-fit: contain; pointer-events: none; user-select: none; -webkit-touch-callout: none; }
+video.activity-detail-video { pointer-events: auto; }
+.activity-detail-actions { display: flex; flex-wrap: wrap; gap: .4rem; }
+.activity-detail-actions .activity-detail-edit { min-height: 44px; }
+.activity-detail-actions .activity-detail-personalize { width: auto; padding-inline: .65rem; }
 .activity-detail-media__caption { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 42px; border-top: 1px solid var(--color-professional-border); padding: 0 14px; background: var(--color-surface); color: var(--color-professional-muted); font-size: .73rem; }
 .activity-detail-media__caption > span:first-child { display: inline-flex; align-items: center; gap: 8px; color: var(--color-professional-ink); font-weight: 600; }
 .activity-detail-media__live { width: 7px; height: 7px; border-radius: 50%; background: var(--color-professional-green); box-shadow: 0 0 0 3px var(--color-professional-green-light); }
@@ -49,7 +53,7 @@
 @media (max-width: 760px) {
   .activity-detail-content { width: min(100% - 32px, 760px); padding-top: 21px; }
   .activity-detail-card { margin-top: 10px; border-radius: 14px; }
-  .activity-detail-heading { align-items: flex-start; gap: 14px; padding: 19px 17px 17px; }
+  .activity-detail-heading { align-items: flex-start; flex-wrap: wrap; gap: 14px; padding: 19px 17px 17px; }
   .activity-detail-heading h1 { font-size: clamp(1.55rem, 6.8vw, 2.1rem); }
   .activity-detail-heading p { margin-top: 8px; font-size: .9rem; }
   .activity-detail-edit { width: 40px; min-height: 40px; padding: 0; }
