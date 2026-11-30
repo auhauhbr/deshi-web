@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { Navigate, useLocation, useNavigate } from 'react-router-dom'
-import { api } from '../services/api.js'
-import { getApiErrorMessage } from '../services/authService.js'
+import { useModalidadesCatalogo } from '../hooks/useModalidadesCatalogo.js'
 import { resumeApiLoadingScreen } from '../services/apiLoadingState.js'
 import ProfessionalHomePage from '../pages/ProfessionalHome/ProfessionalHome.jsx'
 import './ProfessionalHomeEntry.css'
@@ -14,8 +13,7 @@ function ProfessionalHomeEntry() {
     Boolean(location.state?.playLoginReveal)
     && !window.matchMedia('(prefers-reduced-motion: reduce)').matches
   ))
-  const [status, setStatus] = useState({ loading: true, hasModalities: false, error: '' })
-  const [attempt, setAttempt] = useState(0)
+  const { loading, error, modalidades, retry } = useModalidadesCatalogo()
 
   function finishLoginReveal() {
     setIsLoginRevealVisible(false)
@@ -40,25 +38,19 @@ function ProfessionalHomeEntry() {
 
     window.addEventListener('keydown', skipOnEscape)
     videoRef.current?.play()?.catch(finishLoginReveal)
-    return () => window.removeEventListener('keydown', skipOnEscape)
+    const fallback = window.setTimeout(finishLoginReveal, 6000)
+    return () => {
+      window.removeEventListener('keydown', skipOnEscape)
+      window.clearTimeout(fallback)
+    }
   }, [isLoginRevealVisible])
 
-  useEffect(() => {
-    const controller = new AbortController()
-    api.get('/modalidades/minhas', { signal: controller.signal })
-      .then(({ data }) => setStatus({ loading: false, hasModalities: Array.isArray(data) && data.length > 0, error: '' }))
-      .catch((error) => {
-        if (!controller.signal.aborted) setStatus({ loading: false, hasModalities: false, error: getApiErrorMessage(error, 'Não foi possível verificar sua configuração.') })
-      })
-    return () => controller.abort()
-  }, [attempt])
-
-  if (!status.loading && !status.error && !status.hasModalities) return <Navigate to="/modalidades" replace />
+  if (!isLoginRevealVisible && !loading && !error && modalidades.length === 0) return <Navigate to="/modalidades" replace state={{ firstAccess: true }} />
 
   let pageContent
-  if (status.loading) pageContent = <main className="professional-entry" role="status"><span className="professional-entry__spinner" aria-hidden="true" />Preparando sua área profissional…</main>
-  else if (status.error) pageContent = <main className="professional-entry"><section className="professional-entry__panel"><h1>Não foi possível abrir seu painel</h1><p>{status.error}</p><button type="button" onClick={() => { setStatus({ loading: true, hasModalities: false, error: '' }); setAttempt((value) => value + 1) }}>Tentar novamente</button></section></main>
-  else pageContent = <ProfessionalHomePage />
+  if (loading) pageContent = <main className="professional-entry" role="status"><span className="professional-entry__spinner" aria-hidden="true" />Preparando sua área profissional…</main>
+  else if (error) pageContent = <main className="professional-entry"><section className="professional-entry__panel"><h1>Não foi possível abrir seu painel</h1><p role="alert">{error}</p><button type="button" onClick={retry}>Tentar novamente</button></section></main>
+  else if (modalidades.length > 0) pageContent = <ProfessionalHomePage />
   return <>
     {pageContent}
     {isLoginRevealVisible && (

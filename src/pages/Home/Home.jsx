@@ -1,3 +1,4 @@
+import ModalityIcon from '../../components/ModalityIcon.jsx'
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import { ArrowRight, CalendarDays, Check, CirclePlay, Clock3, Dumbbell, History, TicketCheck } from 'lucide-react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
@@ -42,7 +43,7 @@ function ProgramMark({ program }) {
   if (program?.iconeUrl && !imageFailed) {
     return <img className="student-home-program-mark" src={program.iconeUrl} alt="" loading="lazy" onError={() => setImageFailed(true)} />
   }
-  return <span className="student-home-program-mark student-home-program-mark--fallback" aria-hidden="true"><Dumbbell size={22} strokeWidth={1.7} /></span>
+  return <span className="student-home-program-mark student-home-program-mark--fallback" aria-hidden="true"><ModalityIcon modalityId={program?.modalidadeId} size={22} strokeWidth={1.7} /></span>
 }
 
 function HomePage() {

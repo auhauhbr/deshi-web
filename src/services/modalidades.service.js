@@ -8,8 +8,8 @@ function validateModalidades(data) {
   return data
 }
 
-export async function getModalidades(signal) {
-  const { data } = await api.get('/modalidades', { signal })
+export async function getModalidades(signal, { skipGlobalLoading = false } = {}) {
+  const { data } = await api.get('/modalidades', { signal, skipGlobalLoading })
   return validateModalidades(data)
 }
 
@@ -19,6 +19,6 @@ export async function getMinhasModalidades(signal, { skipGlobalLoading = false }
 }
 
 export async function saveModalidades(modalidadeIds) {
-  const { data } = await api.put('/modalidades/minhas', { modalidadeIds })
+  const { data } = await api.put('/modalidades/minhas', { modalidadeIds }, { skipGlobalLoading: true })
   return validateModalidades(data)
 }
