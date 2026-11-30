@@ -1,6 +1,6 @@
 import { api } from './api.js'
 import { getApiErrorMessage } from './authService.js'
-import { METRICAS_ATIVIDADE, metricaPermitida } from '../utils/metricas-atividade.js'
+import { METRICAS_ATIVIDADE, metricaPermitida, validarValoresAtividade } from '../utils/metricas-atividade.js'
 
 const camposPath = (id) => `/atividades/${encodeURIComponent(id)}/campos-configuracao`
 
@@ -24,16 +24,34 @@ function validarCampos(campos) {
   return campos.map(({ chave, tipo, obrigatorio, unidade, min, max }) => ({ chave, tipo, obrigatorio, unidade, ...(min !== undefined ? { min } : {}), ...(max !== undefined ? { max } : {}) }))
 }
 
-export async function buscarCamposAtividade(atividadeId, signal) {
+async function consultarDefinicao(atividadeId, signal, incluirPadrao) {
   let data
   try {
-    const response = await api.get(camposPath(atividadeId), { signal })
+    const response = await api.get(camposPath(atividadeId), {
+      signal, skipGlobalLoading: incluirPadrao,
+      ...(incluirPadrao && { params: { incluirPadrao: '1' } }),
+    })
     data = response.data
   } catch (error) {
     apiFailure(error, 'Não foi possível carregar a configuração da atividade.')
   }
   if (data?.atividadeId !== atividadeId) throw new Error('Não foi possível ler as informações desta atividade. Tente novamente.')
-  return validarCampos(data.campos)
+  return { campos: validarCampos(data.campos), configuracaoPadrao: data.configuracaoPadrao, midiaUrl: data.midiaUrl }
+}
+
+export async function buscarCamposAtividade(atividadeId, signal) {
+  return (await consultarDefinicao(atividadeId, signal, false)).campos
+}
+
+export async function buscarPrescricaoAtividade(atividadeId, signal) {
+  const { campos, configuracaoPadrao, midiaUrl } = await consultarDefinicao(atividadeId, signal, true)
+  const valores = configuracaoPadrao?.valores
+  let sugestao = null
+  if (valores && Object.entries(valores).every(([key, value]) => Number.isFinite(value) && campos.some((campo) => campo.chave === key))) {
+    const entradas = Object.fromEntries(Object.entries(valores).map(([key, value]) => [key, String(value)]))
+    if (!Object.keys(validarValoresAtividade(campos, entradas).errors).length) sugestao = entradas
+  }
+  return { campos, sugestao, midiaUrl: typeof midiaUrl === 'string' ? midiaUrl : undefined, temSuporteAPadrao: configuracaoPadrao !== undefined }
 }
 
 export function definirCamposAtividade(atividadeId, campos, signal) {

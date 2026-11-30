@@ -61,3 +61,15 @@ export async function atualizarAtividade(id, dados, signal) {
     requestError(error, 'Não foi possível atualizar a atividade.')
   }
 }
+
+export async function personalizarAtividade(id, body, signal) {
+  try {
+    const { data } = await api.post(`/atividades/${encodeURIComponent(id)}/personalizar`, body, { signal, skipGlobalLoading: true })
+    if (!isAtividade(data?.atividade) || data.atividade.origem !== 'PERSONALIZADA') {
+      throw new Error('A resposta da personalização não pôde ser confirmada.')
+    }
+    return data
+  } catch (error) {
+    requestError(error, 'Não foi possível confirmar a personalização. Tente novamente.')
+  }
+}
