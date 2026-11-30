@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Activity, ArrowRight, ClipboardCheck, Dumbbell, MessageCircle, UsersRound } from 'lucide-react'
+import { Activity, ArrowRight, ClipboardCheck } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import BrandLogo from '../../components/BrandLogo.jsx'
 import AnimatedContent from '../../components/AnimatedContent.jsx'
@@ -10,6 +10,7 @@ import Grainient from '../../components/Grainient.jsx'
 import VariableProximity from '../../components/VariableProximity.jsx'
 import SlideTextButton from '../../components/kokonutui/slide-text-button.jsx'
 import { MarkerText, Mark } from '../../components/kokonutui/marker-text.jsx'
+import BackgroundPaths from '../../components/kokonutui/background-paths.jsx'
 import landingCard1 from '../../assets/landing-cards/deshi-img-1.png'
 import landingCard2 from '../../assets/landing-cards/deshi-img-2.png'
 import landingCard3 from '../../assets/landing-cards/deshi-img-3.png'
@@ -96,7 +97,7 @@ function LandingPage() {
                 />
               </h1>
               <p className="landing-hero-description">
-                Planeje programas, organize seus alunos e acompanhe cada sessão — da primeira série ao registro do treino.
+                Planeje programas, organize seus alunos e acompanhe cada sessão, da primeira série ao registro do treino.
               </p>
               <div className="landing-hero-actions">
                 <SlideTextButton
@@ -135,15 +136,20 @@ function LandingPage() {
         </section>
 
         <section className="landing-practice" id="profissionais" aria-labelledby="landing-practice-title">
+          <BackgroundPaths className="landing-practice-paths" count={27} spread={0.52} angle={-8} speed={0.28} interactive={false}>
+            {null}
+          </BackgroundPaths>
           <div className="landing-container landing-practice-grid">
             <AnimatedContent className="landing-section-intro" distance={16} duration={0.7} initialOpacity={0.08}>
               <h2 id="landing-practice-title">Mais foco no aluno. Menos rotina dispersa.</h2>
-              <p>A DESHI reúne programas e registros em uma rotina só: você prepara cada treino, acompanha o que foi executado e sabe por onde continuar.</p>
+              <MarkerText className="landing-practice-intro-marker">
+                <p>A DESHI reúne <Mark type="underline" color="#14856c">programas e registros</Mark> em uma rotina só, você prepara cada treino, acompanha o que foi executado e sabe por onde continuar.</p>
+              </MarkerText>
             </AnimatedContent>
             <AnimatedContent className="landing-benefit-grid" distance={18} duration={0.72} initialOpacity={0.06} stagger={0.12}>
               <BorderGlow className="landing-benefit landing-benefit--history" backgroundColor="#f8fbf8" borderRadius={16} glowRadius={22} edgeSensitivity={28} glowColor="151 66 54" colors={['#85d9ae', '#30b783', '#16734e']}>
                 <article className="landing-benefit-content">
-                  <span className="landing-benefit-icon"><UsersRound aria-hidden="true" /></span>
+                  <img className="landing-benefit-image" src="/assets/landing-cards/history.png" alt="Ilustração de uma profissional organizando o histórico de treino de um aluno" />
                   <h3>A rotina de cada aluno, no mesmo lugar.</h3>
                   <MarkerText className="landing-benefit-marker">
                     <p>Retome <Mark type="underline" color="#14856c">programas, sessões e retornos</Mark> sem perder o contexto entre um treino e outro.</p>
@@ -152,7 +158,7 @@ function LandingPage() {
               </BorderGlow>
               <BorderGlow className="landing-benefit landing-benefit--programs" backgroundColor="#d8eddf" borderRadius={16} glowRadius={22} edgeSensitivity={28} glowColor="151 66 54" colors={['#85d9ae', '#30b783', '#16734e']}>
                 <article className="landing-benefit-content">
-                  <span className="landing-benefit-icon"><Dumbbell aria-hidden="true" /></span>
+                  <img className="landing-benefit-image" src="/assets/landing-cards/programs.png" alt="Ilustração de um programa de treino com halteres e atividades" />
                   <h3>Seu método em cada programa.</h3>
                   <MarkerText className="landing-benefit-marker">
                     <p>Organize atividades, séries, repetições e rounds <Mark type="underline" color="#14856c">conforme sua modalidade.</Mark></p>
@@ -161,7 +167,7 @@ function LandingPage() {
               </BorderGlow>
               <BorderGlow className="landing-benefit landing-benefit--feedback" backgroundColor="#153c30" borderRadius={16} glowRadius={22} edgeSensitivity={28} glowColor="151 66 54" colors={['#85d9ae', '#30b783', '#16734e']}>
                 <article className="landing-benefit-content">
-                  <span className="landing-benefit-icon"><MessageCircle aria-hidden="true" /></span>
+                  <img className="landing-benefit-image" src="/assets/landing-cards/feedback.png" alt="Ilustração de uma profissional acompanhando a evolução de um aluno" />
                   <h3>Saiba como seguir depois da sessão.</h3>
                   <MarkerText className="landing-benefit-marker">
                     <p>Consulte a execução e os comentários para preparar <Mark type="underline" color="#62dfad">o próximo ajuste com contexto.</Mark></p>
