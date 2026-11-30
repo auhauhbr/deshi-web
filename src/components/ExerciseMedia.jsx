@@ -44,35 +44,25 @@ export default function ExerciseMedia({
   fallback = null,
   preview = false,
   autoPlay = false,
-  shouldPlay = false,
+  shouldPlay,
   loop = preview,
   controls = !preview,
   interactive = true,
 }) {
   const mediaRef = useRef(null)
-  const [previewReady, setPreviewReady] = useState(!preview)
+  const [visibleSrc, setVisibleSrc] = useState(null)
+  const previewReady = !preview || visibleSrc === src
   const [failedSrc, setFailedSrc] = useState(null)
   const isVideo = Boolean(src) && isVideoUrl(src)
 
   useEffect(() => {
-    if (!preview || !src) {
-      setPreviewReady(true)
-      return undefined
-    }
-
-    setPreviewReady(false)
-    const media = mediaRef.current
-    if (!media) {
-      setPreviewReady(true)
-      return undefined
-    }
-    // All cards share one observer. Load each preview once near the viewport,
-    // then keep it cached so scrolling back does not restart the request.
-    return observePreview(media, () => setPreviewReady(true))
-  }, [preview, src])
+    if (!preview || !src || previewReady || failedSrc === src || !mediaRef.current) return undefined
+    // Carrega a prévia apenas perto da área visível e mantém a mídia ao rolar de volta.
+    return observePreview(mediaRef.current, () => setVisibleSrc(src))
+  }, [preview, previewReady, src, failedSrc])
 
   useEffect(() => {
-    if (!isVideo) return
+    if (!isVideo || shouldPlay === undefined || !previewReady) return
     const video = mediaRef.current
     if (!video) return
 
@@ -90,7 +80,7 @@ export default function ExerciseMedia({
       className={className}
       src={preview && !previewReady ? undefined : src}
       aria-label={alt || undefined}
-      autoPlay={autoPlay || shouldPlay}
+      autoPlay={shouldPlay ?? autoPlay}
       muted
       loop={loop}
       playsInline
