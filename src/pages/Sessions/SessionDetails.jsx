@@ -7,7 +7,7 @@ import StudentButton from '../../components/StudentButton.jsx'
 import HelpfulRating from '../../components/kokonutui/helpful-rating.jsx'
 import StudentHeader from '../../components/StudentHeader.jsx'
 import ExerciseMedia from '../../components/ExerciseMedia.jsx'
-import { METRICAS_ATIVIDADE } from '../../utils/metricas-atividade.js'
+import { executionSummary, recordedExecution } from './sessionExecution.js'
 import SessionActionSlider from './SessionActionSlider.jsx'
 import {
   finishSession,
@@ -110,6 +110,7 @@ function SessionDetails() {
   const [message, setMessage] = useState('')
   const [timeActionMessage, setTimeActionMessage] = useState('')
   const [isUpdatingSession, setIsUpdatingSession] = useState(false)
+  const previewStartPending = useRef(false)
   const [showFinishConfirm, setShowFinishConfirm] = useState(false)
   const [justFinished, setJustFinished] = useState(false)
   const [ratingSessionId, setRatingSessionId] = useState(null)
@@ -262,6 +263,22 @@ function SessionDetails() {
     }
   }
 
+  async function startPreview() {
+    if (previewStartPending.current || !programId) return
+    previewStartPending.current = true
+    setIsUpdatingSession(true)
+    setTimeActionMessage('')
+    try {
+      const started = await startSession(programId)
+      navigate(`/sessions/${started.id}`, { replace: true, state: { session: started, programName } })
+    } catch (error) {
+      setTimeActionMessage(getApiErrorMessage(error, 'Não foi possível iniciar a sessão.'))
+    } finally {
+      previewStartPending.current = false
+      setIsUpdatingSession(false)
+    }
+  }
+
   async function handleSessionAction(action) {
     const resolvedAction = action === 'toggle'
       ? session.status === 'PAUSED' ? 'resume' : 'pause'
@@ -310,7 +327,7 @@ function SessionDetails() {
             <span style={{ width: `${progressPercent}%` }} />
           </div>}
 
-          {isProgramPreview ? <div className="workout-preview-actions"><button className="workout-preview-back" type="button" onClick={() => navigate(state?.returnTo || '/sessions/start')}>← <span>Voltar</span></button><StudentButton variant="primary" className="session-start-button" onClick={async () => { const started = await startSession(programId); navigate(`/sessions/${started.id}`, { replace: true, state: { session: started, programName } }) }}>Iniciar sessão</StudentButton></div> : ['IN_PROGRESS', 'PAUSED'].includes(session.status) && (
+          {isProgramPreview ? <div className="workout-preview-actions"><button className="workout-preview-back" type="button" onClick={() => navigate(state?.returnTo || '/sessions/start')}>← <span>Voltar</span></button><StudentButton variant="primary" className="session-start-button" onClick={startPreview} busy={isUpdatingSession}>Iniciar sessão</StudentButton></div> : ['IN_PROGRESS', 'PAUSED'].includes(session.status) && (
             <SessionActionSlider
               status={session.status}
               busy={isUpdatingSession}
@@ -362,8 +379,10 @@ function SessionDetails() {
 
           {activities.length ? (
             <ol className="session-activity-list">
-              {activities.map((activity, index) => (
-                <li key={activity.activityId}>
+              {activities.map((activity, index) => {
+                const prescribed = executionSummary(activity.prescribed)
+                const executed = executionSummary(recordedExecution(activity))
+                return <li key={activity.activityId}>
                   <button
                     type="button"
                     className="session-activity-card"
@@ -388,20 +407,14 @@ function SessionDetails() {
                       {getActivityTimeSummary(activity, session, now) && (
                         <small className="session-activity-values">{getActivityTimeSummary(activity, session, now)}</small>
                       )}
-                      {activity.prescribed && (
-                        <small className="session-activity-values">
-                          Prescrito: {Object.entries(activity.prescribed).map(([key, value]) => `${METRICAS_ATIVIDADE[key]?.label || key}: ${value} ${METRICAS_ATIVIDADE[key]?.unidade || ''}`).join(' · ')}
-                        </small>
-                      )}
-                      {activity.executionValues && (
-                        <small className="session-activity-values">
-                          Executado: {Object.entries(activity.executionValues).map(([key, value]) => `${METRICAS_ATIVIDADE[key]?.label || key}: ${value} ${METRICAS_ATIVIDADE[key]?.unidade || ''}`).join(' · ')}
-                        </small>
-                      )}
+                      {prescribed.length > 0 && <small className="session-activity-values">Prescrito: {prescribed.join(' · ')}</small>}
+                      {executed.length > 0 && <small className="session-activity-values">
+                        {activity.execution?.series?.length > 1 ? 'Executado na última etapa: ' : 'Executado: '}{executed.join(' · ')}
+                      </small>}
                     </span>
                   </button>
                 </li>
-              ))}
+              })}
             </ol>
           ) : (
             <p className="session-activity-empty">Esta sessão não possui atividades.</p>

@@ -108,3 +108,11 @@ export async function resumeSession(sessionId) {
   const { data } = await api.post(`/sessions/${sessionId}/resume`)
   return data
 }
+
+export async function getActivityExecutionFields(sessionId, activityId, signal) {
+  const { data } = await api.get(`/sessions/${encodeURIComponent(sessionId)}/activities/${encodeURIComponent(activityId)}/fields`, {
+    signal, skipGlobalLoading: true,
+  })
+  if (!Array.isArray(data.campos)) throw new Error('A API retornou métricas inválidas para esta atividade.')
+  return data.campos
+}

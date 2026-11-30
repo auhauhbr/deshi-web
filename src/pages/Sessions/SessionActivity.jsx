@@ -1,12 +1,14 @@
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { useLocation, useNavigate, useParams } from 'react-router-dom'
 import { getApiErrorMessage } from '../../services/authService.js'
 import AppBottomNav from '../../components/AppBottomNav.jsx'
 import StudentButton from '../../components/StudentButton.jsx'
 import ExerciseMedia from '../../components/ExerciseMedia.jsx'
-import { METRICAS_ATIVIDADE } from '../../utils/metricas-atividade.js'
+import { METRICAS_ATIVIDADE, UNIDADES_ATIVIDADE, validarValoresAtividade } from '../../utils/metricas-atividade.js'
+import { executionFieldLabel, executionPlan, executionSummary, recordedExecution } from './sessionExecution.js'
 import {
   endActivityRest,
+  getActivityExecutionFields,
   getStudentSessions,
   pauseActivity,
   resumeActivity,
@@ -78,14 +80,25 @@ function SessionActivity() {
   const [loading, setLoading] = useState(!cachedSession || !cachedActivity)
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState('')
-  const [now, setNow] = useState(Date.now())
-  const [reps, setReps] = useState('')
-  const [load, setLoad] = useState('')
-  const [lastSeries, setLastSeries] = useState(null)
-  const [seriesStartedAt, setSeriesStartedAt] = useState(Date.now())
+  const [now, setNow] = useState(() => Date.now())
+  const [entries, setEntries] = useState({})
+  const [fields, setFields] = useState(null)
+  const [retryFields, setRetryFields] = useState(0)
+  const actionPending = useRef(false)
   const roundAlarmed = useRef(false)
-  const [roundStartedAt, setRoundStartedAt] = useState(null)
-  const [roundReady, setRoundReady] = useState(false)
+  const previousRestAttempt = useRef(null)
+  const needsFields = !isPreviewMode && ['PENDING', 'IN_PROGRESS', 'PAUSED', 'RESTING'].includes(activity?.status)
+
+  useEffect(() => {
+    if (!needsFields) return undefined
+    const controller = new AbortController()
+    getActivityExecutionFields(sessionId, activityId, controller.signal).then(data => {
+      if (!controller.signal.aborted) setFields({ activityId, attempt: retryFields, data })
+    }, error => {
+      if (!controller.signal.aborted) setFields({ activityId, attempt: retryFields, error: getApiErrorMessage(error, 'Não foi possível carregar as métricas da atividade.') })
+    })
+    return () => controller.abort()
+  }, [activityId, needsFields, retryFields, sessionId])
 
   useEffect(() => {
     if (cachedSession && cachedActivity) return undefined
@@ -121,60 +134,58 @@ function SessionActivity() {
     return () => window.clearInterval(interval)
   }, [activity?.status, session?.status])
 
-  const isRoundBased = Number(activity?.prescribed?.rounds) > 0 || Number(activity?.prescribed?.duracaoRoundSegundos) > 0
-  const prescribedSets = Math.max(1, Number(isRoundBased ? activity?.prescribed?.rounds : activity?.prescribed?.series) || 1)
-  const roundDurationSeconds = Math.max(1, Number(activity?.prescribed?.duracaoRoundSegundos) || Number(activity?.prescribed?.duracaoSegundos) || 1)
-  const restSeconds = Math.max(0, Number(activity?.prescribed?.descansoSegundos) || 0)
-  const recordedSets = activity?.execution?.series?.length || 0
-  const activeSet = Math.min(recordedSets + 1, prescribedSets)
-  const restRemaining = Math.max(0, restSeconds - Math.floor(elapsedSince(activity?.timeTracking?.restStartedAt, now) / 1000))
-  const roundRemaining = Math.max(0, roundDurationSeconds - Math.floor(elapsedSince(roundStartedAt || activity?.timeTracking?.activeStartedAt, now) / 1000))
+  const fieldResult = fields?.activityId === activityId && fields.attempt === retryFields ? fields : null
+  const { counted, round, count, roundTarget, inputFields, restTarget } = executionPlan(fieldResult?.data ?? [], activity?.prescribed)
+  const previousSets = activity?.execution?.series ?? []
+  const activeSet = Math.min(previousSets.length + 1, count)
+  const tracking = activity?.timeTracking ?? {}
+  const sessionActive = session?.status === 'IN_PROGRESS'
+  const elapsedActive = (tracking.activeTimeMs ?? 0) + (sessionActive && activity?.status === 'IN_PROGRESS' ? elapsedSince(tracking.activeStartedAt, now) : 0)
+  const elapsedPause = (tracking.pauseTimeMs ?? 0) + (sessionActive && activity?.status === 'PAUSED' ? elapsedSince(tracking.pauseStartedAt, now) : 0)
+  const elapsedRest = (tracking.restTimeMs ?? 0) + (sessionActive && activity?.status === 'RESTING' ? elapsedSince(tracking.restStartedAt, now) : 0)
+  // Tempos acumulados no servidor excluem pausas e sobrevivem ao retorno para a atividade.
+  const blockMs = Math.max(0, elapsedActive - previousSets.reduce((total, item) => total + (item.durationMs ?? 0), 0))
+  const restMs = Math.max(0, elapsedRest - previousSets.reduce((total, item) => total + (item.restMs ?? 0), 0))
+  const roundRemaining = Math.max(0, roundTarget - Math.floor(blockMs / 1000))
+  const restRemaining = Math.max(0, restTarget - Math.floor(restMs / 1000))
 
-  useEffect(() => {
-    if (!isRoundBased || activity?.status !== 'IN_PROGRESS' || roundReady) { roundAlarmed.current = false; return }
-    if (roundRemaining === 0 && !roundAlarmed.current) { roundAlarmed.current = true; playCue(990) }
-  }, [isRoundBased, activity?.status, roundRemaining, roundReady])
+  const updateActivity = useCallback((next) => {
+    const item = next.activities.find((candidate) => candidate.activityId === activityId)
+    setActivity(current => ({ ...current, ...item }))
+    setSession(current => ({ ...current, ...next }))
+    setNow(Date.now())
+  }, [activityId])
 
-  useEffect(() => {
-    if (activity?.status !== 'RESTING' || !restSeconds || restRemaining > 0 || busy) return
-    runAction(endActivityRest)
-    playCue(880)
-  }, [activity?.status, restSeconds, restRemaining, busy])
-
-  async function runAction(action) {
-    if (!session || !activity || session.status !== 'IN_PROGRESS') return
+  const runAction = useCallback(async (action) => {
+    if (!sessionActive || actionPending.current) return
+    actionPending.current = true
     setBusy(true)
     setMessage('')
     try {
-      const updatedSession = await action(session.id, activity.activityId)
-      const nextActivity = updatedSession.activities.find((item) => item.activityId === activity.activityId)
-      const activityWithMetadata = {
-        ...nextActivity,
-        nome: nextActivity?.nome || activity.nome,
-        descricao: nextActivity?.descricao || activity.descricao,
-        midiaUrl: nextActivity?.midiaUrl || activity.midiaUrl,
-        grupoMuscular: nextActivity?.grupoMuscular || activity.grupoMuscular,
-        prescribed: nextActivity?.prescribed || activity.prescribed,
-        executionValues: nextActivity?.executionValues || activity.executionValues,
-      }
-      const sessionWithMetadata = {
-        ...updatedSession,
-        professionalName: updatedSession.professionalName || session.professionalName,
-        activities: updatedSession.activities.map((item) => item.activityId === activity.activityId ? activityWithMetadata : item),
-      }
-      setSession(sessionWithMetadata)
-      setActivity(activityWithMetadata)
-      if (isRoundBased && (action === startActivity || action === endActivityRest)) {
-        setRoundStartedAt(Date.now())
-        setRoundReady(false)
-      }
-      if (activity.status === 'RESTING' && action === endActivityRest) playCue(880)
+      updateActivity(await action(sessionId, activityId))
+      if (action === endActivityRest) playCue(880)
     } catch (error) {
       setMessage(getApiErrorMessage(error, 'Não foi possível atualizar a atividade. Tente novamente.'))
     } finally {
+      actionPending.current = false
       setBusy(false)
     }
-  }
+  }, [activityId, sessionActive, sessionId, updateActivity])
+
+  useEffect(() => {
+    if (!roundTarget || activity?.status !== 'IN_PROGRESS' || !sessionActive || roundRemaining > 0) {
+      roundAlarmed.current = false
+      return
+    }
+    if (!roundAlarmed.current) { roundAlarmed.current = true; playCue(990) }
+  }, [activity?.status, roundRemaining, roundTarget, sessionActive])
+
+  useEffect(() => {
+    if (!sessionActive || activity?.status !== 'RESTING' || !restTarget || restRemaining > 0 || busy || !tracking.restStartedAt) return
+    if (previousRestAttempt.current === tracking.restStartedAt) return
+    previousRestAttempt.current = tracking.restStartedAt
+    void runAction(endActivityRest)
+  }, [activity?.status, busy, restRemaining, restTarget, runAction, sessionActive, tracking.restStartedAt])
 
   function returnToSession(nextSession = session, nextActivity = activity) {
     if (isPreviewMode) {
@@ -201,104 +212,53 @@ function SessionActivity() {
   }
 
   const label = activity.nome || 'Atividade'
-  const tracking = activity.timeTracking || {}
-  const elapsedActive = (tracking.activeTimeMs || 0) + (activity.status === 'IN_PROGRESS' && session.status === 'IN_PROGRESS'
-    ? elapsedSince(tracking.activeStartedAt, now)
-    : 0)
-  const elapsedPause = (tracking.pauseTimeMs || 0) + (activity.status === 'PAUSED' && session.status === 'IN_PROGRESS'
-    ? elapsedSince(tracking.pauseStartedAt, now)
-    : 0)
-  const elapsedRest = (tracking.restTimeMs || 0) + (activity.status === 'RESTING' && session.status === 'IN_PROGRESS'
-    ? elapsedSince(tracking.restStartedAt, now)
-    : 0)
-  const activityTime = activity.status === 'RESTING'
-    ? elapsedRest
-    : activity.status === 'PAUSED' ? elapsedPause : elapsedActive
+  const activityTime = activity.status === 'RESTING' ? elapsedRest : activity.status === 'PAUSED' ? elapsedPause : elapsedActive
   const isSessionPaused = session.status === 'PAUSED'
-  const mainAction = activity.status === 'PENDING'
-    ? { action: startActivity, label: 'Iniciar atividade', icon: 'play' }
-    : activity.status === 'IN_PROGRESS'
-      ? { action: pauseActivity, label: 'Pausar atividade', icon: 'pause' }
-      : activity.status === 'PAUSED'
-        ? { action: resumeActivity, label: 'Retomar atividade', icon: 'play' }
-        : activity.status === 'RESTING'
-          ? { action: endActivityRest, label: 'Encerrar descanso', icon: 'play' }
-          : null
-  function openExecutionForm() {
-    navigate(`/sessions/${sessionId}/executions/${activity.activityId}`, {
-      state: { session, activity, programName: state?.programName },
-    })
-  }
+  const mainAction = {
+    PENDING: { action: startActivity, label: 'Iniciar atividade', icon: 'play' },
+    IN_PROGRESS: { action: pauseActivity, label: 'Pausar atividade', icon: 'pause' },
+    PAUSED: { action: resumeActivity, label: 'Retomar atividade', icon: 'play' },
+    RESTING: { action: endActivityRest, label: round && !restTarget ? `Iniciar round ${activeSet}` : 'Encerrar descanso', icon: 'play' },
+  }[activity.status]
+  const currentBlock = round ? 'round' : 'série'
+  const finalSet = activeSet >= count
 
-  async function saveSet() {
-    const repetitionCount = Number(reps)
-    const weight = Number(load)
-    if (!Number.isInteger(repetitionCount) || repetitionCount < 1 || !Number.isFinite(weight) || weight < 0) {
-      setMessage('Informe as repetições e uma carga válida para esta série.')
+  async function saveRecord() {
+    if (actionPending.current || !sessionActive || activity.status !== 'IN_PROGRESS' || !fieldResult?.data || (roundTarget && roundRemaining > 0)) return
+    const { errors, valores } = validarValoresAtividade(inputFields, entries)
+    if (Object.keys(errors).length) {
+      setMessage(Object.values(errors)[0])
+      document.getElementById('execution-' + Object.keys(errors)[0])?.focus()
       return
     }
-    setBusy(true)
+    const values = roundTarget ? { ...valores, duracaoRoundSegundos: Math.floor(blockMs / 1000) } : valores
+    const record = { ...(counted && { number: activeSet }), values, durationMs: blockMs, restMs }
     setMessage('')
-    try {
-      const finalSet = activeSet >= prescribedSets
     if (finalSet) {
-      setLastSeries({ number: activeSet, values: { repeticoes: repetitionCount, cargaKg: weight }, durationMs: Math.max(0, Date.now() - seriesStartedAt), restMs: 0 })
-      navigate(`/sessions/${session.id}/executions/${activity.activityId}`, { state: { session, activity, programName: state?.programName, finalSeries: { number: activeSet, values: { repeticoes: repetitionCount, cargaKg: weight }, durationMs: Math.max(0, Date.now() - seriesStartedAt), restMs: 0 } } })
+      navigate(`/sessions/${sessionId}/executions/${activityId}`, {
+        state: { session, activity, programName: state?.programName, finalSeries: record, round },
+      })
       return
     }
-      const updatedSession = await registerExecution(session.id, {
-        activityId: activity.activityId,
-        seriesNumber: activeSet,
-        values: { repeticoes: repetitionCount, cargaKg: weight },
-      durationMs: Math.max(0, Date.now() - seriesStartedAt),
-      status: 'IN_PROGRESS',
-      })
-      const updatedActivity = updatedSession.activities.find((item) => item.activityId === activity.activityId)
-      setSession(updatedSession)
-      setActivity({ ...updatedActivity, nome: activity.nome, descricao: activity.descricao, midiaUrl: activity.midiaUrl, prescribed: activity.prescribed })
-      setReps('')
-      setLoad('')
-    setSeriesStartedAt(Date.now())
-      playCue(finalSet ? 990 : 620)
-      if (finalSet) setMessage('Todas as séries concluídas. Atividade finalizada!')
-      else if (restSeconds) await runAction(startActivityRest)
-    } catch (error) {
-      setMessage(getApiErrorMessage(error, 'Não foi possível registrar esta série.'))
-    } finally { setBusy(false) }
-  }
-
-  async function finishRound() {
-    if (roundRemaining > 0 || busy) return
+    actionPending.current = true
     setBusy(true)
-    setMessage('')
     try {
-      const finalRound = activeSet >= prescribedSets
-      const values = { duracaoRoundSegundos: roundDurationSeconds }
-      const finalSeries = { number: activeSet, values, durationMs: roundDurationSeconds * 1000, restMs: 0 }
-      if (finalRound) {
-        navigate(`/sessions/${session.id}/executions/${activity.activityId}`, { state: { session, activity, programName: state?.programName, finalSeries } })
-        return
-      }
-      const updated = await registerExecution(session.id, { activityId: activity.activityId, seriesNumber: activeSet, values, durationMs: roundDurationSeconds * 1000, status: 'IN_PROGRESS' })
-      const nextActivity = updated.activities.find((item) => item.activityId === activity.activityId)
-      const merged = { ...nextActivity, nome: activity.nome, descricao: activity.descricao, midiaUrl: activity.midiaUrl, prescribed: activity.prescribed }
-      setSession({ ...updated, activities: updated.activities.map((item) => item.activityId === activity.activityId ? merged : item) })
-      setActivity(merged)
-      setSeriesStartedAt(Date.now())
-      roundAlarmed.current = false
-      if (restSeconds) await runAction(startActivityRest)
-      else setRoundReady(true)
-    } catch (error) { setMessage(getApiErrorMessage(error, 'Não foi possível registrar o round.')) }
-    finally { setBusy(false) }
+      updateActivity(await registerExecution(sessionId, {
+        activityId, seriesNumber: activeSet, values, durationMs: blockMs, restMs, status: 'IN_PROGRESS',
+      }))
+      setEntries({})
+      playCue(620)
+      if (restTarget || round) updateActivity(await startActivityRest(sessionId, activityId))
+    } catch (error) {
+      setMessage(getApiErrorMessage(error, 'Não foi possível atualizar o registro. Confira o progresso e tente novamente.'))
+    } finally {
+      actionPending.current = false
+      setBusy(false)
+    }
   }
 
-  function startNextRound() {
-    setRoundStartedAt(Date.now())
-    setRoundReady(false)
-    roundAlarmed.current = false
-    setNow(Date.now())
-  }
-
+  const pendingPrescriptions = Object.entries(activity.prescribed ?? {}).filter(([key]) => Object.hasOwn(METRICAS_ATIVIDADE, key))
+  const historicalExecution = executionSummary(recordedExecution(activity))
 
   return (
     <>
@@ -336,27 +296,46 @@ function SessionActivity() {
           <span>{activity.status === 'RESTING' ? 'Descanso' : activity.status === 'PAUSED' ? 'Pausa' : 'Tempo de execução'}</span>
         </div>}
 
-        {activity.status === 'PENDING' && activity.prescribed && Object.keys(activity.prescribed).length > 0 && (
-          <dl className="activity-prescription" aria-label="Prescrição do profissional">
-            {Object.entries(activity.prescribed).filter(([key]) => Object.hasOwn(METRICAS_ATIVIDADE, key)).map(([key, value]) => (
-              <div key={key}><dt>{METRICAS_ATIVIDADE[key].label}</dt><dd>{value} {METRICAS_ATIVIDADE[key].unidade}</dd></div>
-            ))}
-          </dl>
-        )}
+        {pendingPrescriptions.length > 0 && <dl className="activity-prescription" aria-label="Prescrição do profissional">
+          {pendingPrescriptions.map(([key, value]) => {
+            const { label: title, unidade } = METRICAS_ATIVIDADE[key]
+            return <div key={key}><dt>{title}</dt><dd>{value}{['s', 'm', 'kg'].includes(unidade) ? ' ' + UNIDADES_ATIVIDADE[unidade] : ''}</dd></div>
+          })}
+        </dl>}
+        {!needsFields && historicalExecution.length > 0 &&
+          <p aria-label="Valores executados">{historicalExecution.join(' · ')}</p>}
+        {needsFields && !fieldResult && <p role="status">Carregando métricas…</p>}
+        {fieldResult?.error && <div className="activity-player-controls">
+          <p role="alert">{fieldResult.error}</p>
+          <StudentButton variant="secondary" onClick={() => setRetryFields(attempt => attempt + 1)}>Tentar carregar métricas</StudentButton>
+        </div>}
 
         {['IN_PROGRESS', 'RESTING', 'PAUSED'].includes(activity.status) && (
-          <section className="activity-set-panel" aria-label="Registro das séries">
-            <div className="activity-set-heading"><span>{isRoundBased ? 'ROUND' : 'SÉRIE'} {activeSet} DE {prescribedSets}</span><strong>{activity.status === 'RESTING' ? formatClock(restRemaining * 1000) : isRoundBased ? formatClock(roundRemaining * 1000) : `${activity.prescribed?.repeticoes || '—'} repetições`}</strong></div>
-            {activity.status === 'RESTING' ? <p role="status">Descanso. O próximo round começa automaticamente ao fim do cronômetro.</p> : activity.status === 'PAUSED' ? <p role="status">Atividade pausada. Retome quando estiver pronto para continuar.</p> : isRoundBased ? <>
-              <p role="status">{roundReady ? 'Pronto para começar o próximo round.' : roundRemaining ? 'Execute o round no seu ritmo.' : 'Round concluído. Toque para registrar e continuar.'}</p>
-              {roundReady ? <StudentButton variant="primary" className="activity-main-action activity-set-panel-action" onClick={startNextRound} disabled={busy}>Iniciar round {activeSet}</StudentButton> : <StudentButton variant="primary" className="activity-main-action activity-set-panel-action" onClick={finishRound} disabled={busy || roundRemaining > 0}>{activeSet >= prescribedSets ? 'Terminar último round' : restSeconds ? 'Terminar round e descansar' : 'Terminar round'}</StudentButton>}
-            </> : <>
-              <label>Repetições realizadas<input type="number" min="1" step="1" value={reps} onChange={(event) => setReps(event.target.value)} placeholder={String(activity.prescribed?.repeticoes || '')} /></label>
-              <label>Carga utilizada (kg)<input type="number" min="0" step="0.5" value={load} onChange={(event) => setLoad(event.target.value)} placeholder={String(activity.prescribed?.cargaKg ?? 0)} /></label>
-              <StudentButton variant="primary" className="activity-main-action activity-set-panel-action" onClick={saveSet} disabled={busy}>{activeSet < prescribedSets && restSeconds ? 'Registrar série e descansar' : activeSet < prescribedSets ? 'Registrar série' : 'Concluir atividade'}</StudentButton>
+          <section className="activity-set-panel" aria-label="Registro da atividade">
+            <div className="activity-set-heading">
+              <span>{counted ? `${currentBlock.toUpperCase()} ${activeSet} DE ${count}` : 'REGISTRO DA ATIVIDADE'}</span>
+              {(activity.status === 'RESTING' || roundTarget > 0) && <strong>
+                {formatClock((activity.status === 'RESTING' ? restRemaining : roundRemaining) * 1000)}
+              </strong>}
+            </div>
+            {activity.status === 'RESTING' && <p role="status">{restTarget ? 'Descanso em andamento.' : 'Comece a próxima etapa quando estiver pronto.'}</p>}
+            {activity.status === 'PAUSED' && <p role="status">Atividade pausada. Retome quando estiver pronto para continuar.</p>}
+            {activity.status === 'IN_PROGRESS' && !isSessionPaused && fieldResult?.data && <>
+              {roundTarget > 0 && <p role="status">{roundRemaining ? 'Execute o round no seu ritmo.' : 'Meta de duração alcançada. Registre para continuar.'}</p>}
+              {!fieldResult.data.length && <p>Atividade sem métricas cadastradas. Registre a conclusão quando terminar.</p>}
+              {inputFields.map((field) => <label key={field.chave}>{executionFieldLabel(field)}{field.obrigatorio ? '' : ' (opcional)'}
+                <input id={`execution-${field.chave}`} type="text" inputMode={field.tipo === 'decimal' ? 'decimal' : 'numeric'}
+                  aria-label={executionFieldLabel(field)} required={field.obrigatorio}
+                  value={entries[field.chave] ?? ''} placeholder={String(activity.prescribed?.[field.chave] ?? '')}
+                  onChange={(event) => setEntries(current => ({ ...current, [field.chave]: event.target.value }))} disabled={busy} />
+              </label>)}
+              <StudentButton variant="primary" className="activity-main-action activity-set-panel-action" onClick={saveRecord}
+                disabled={busy || roundRemaining > 0}>{finalSet ? round && roundTarget ? 'Terminar último round' : 'Concluir atividade'
+                  : round ? restTarget ? 'Terminar round e descansar' : 'Terminar round'
+                    : restTarget ? 'Registrar série e descansar' : 'Registrar série'}</StudentButton>
             </>}
-            {!isPreviewMode && !isSessionPaused && mainAction && activity.status !== 'PENDING' && (
-              <StudentButton variant="secondary" className="activity-set-control activity-set-panel-action" onClick={() => runAction(mainAction.action)} busy={busy}>
+            {!isPreviewMode && !isSessionPaused && mainAction && (
+              <StudentButton variant="secondary" className="activity-set-control activity-set-panel-action" onClick={() => runAction(mainAction.action)} disabled={!fieldResult?.data} busy={busy}>
                 {busy ? <span className="activity-action-spinner" aria-hidden="true" /> : <ActionIcon kind={mainAction.icon} />}
                 {busy ? 'Atualizando...' : mainAction.label}
               </StudentButton>
@@ -368,11 +347,10 @@ function SessionActivity() {
         {!isPreviewMode && (activity.status === 'PENDING' || ['COMPLETED', 'INCOMPLETE'].includes(activity.status) || message) && <div className="activity-player-controls">
           {activity.status === 'PENDING' && (isSessionPaused
             ? <p className="activity-session-paused-note" role="status">O treino está pausado. Retome a sessão para iniciar esta atividade.</p>
-            : mainAction && <StudentButton variant="primary" className="activity-main-action" onClick={() => runAction(mainAction.action)} busy={busy}>
+            : mainAction && <StudentButton variant="primary" className="activity-main-action" onClick={() => runAction(mainAction.action)} disabled={!fieldResult?.data} busy={busy}>
               {busy ? <span className="activity-action-spinner" aria-hidden="true" /> : <ActionIcon kind={mainAction.icon} />}
               {busy ? 'Atualizando...' : mainAction.label}
             </StudentButton>)}
-          {['COMPLETED', 'INCOMPLETE'].includes(activity.status) && session.status === 'IN_PROGRESS' && <StudentButton variant="secondary" onClick={openExecutionForm} disabled={busy}>Registrar execução</StudentButton>}
           {message && <p className="activity-player-message" role="alert">{message}</p>}
         </div>}
       </section>
