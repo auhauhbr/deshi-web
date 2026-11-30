@@ -94,7 +94,7 @@ export default function SwipeDeleteCard({ as: Card = 'div', label, onRemove, dis
         dragged.current = false
         if (disabled || removalInFlight.current || event.button !== 0) return
         const targetButton = event.target.closest('button')
-        if (targetButton && targetButton !== actionRef.current) return
+        if (targetButton && targetButton !== actionRef.current && !targetButton.hasAttribute('data-swipe-handle')) return
         x.stop()
         dragControls.start(event)
       }}

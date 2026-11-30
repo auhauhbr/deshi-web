@@ -2,7 +2,8 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { useLocation } from 'react-router-dom'
 import { api } from '../../services/api.js'
 import { getApiErrorMessage, getStoredUser } from '../../services/authService.js'
-import { getMinhasModalidades, getModalidades, saveModalidades } from '../../services/modalidades.service.js'
+import { saveModalidades } from '../../services/modalidades.service.js'
+import { useModalidadesCatalogo } from '../../hooks/useModalidadesCatalogo.js'
 import { listarAtividades } from '../../services/atividades.service.js'
 import './ProfessionalProfile.css'
 
@@ -14,52 +15,51 @@ export default function ProfessionalProfilePage() {
   const { hash, key } = useLocation()
   const modalitiesHeadingRef = useRef(null)
   const user = getStoredUser() || {}
-  const [state, setState] = useState({ phase: 'loading', catalog: [], selected: [], students: [], programs: [], activities: [], error: '' })
-  const [selected, setSelected] = useState(new Set())
+  const mine = useModalidadesCatalogo({ includeGlobal: 'always' })
+  const { global } = mine
+  const loadedModalities = !mine.loading && !mine.error && !global.loading && !global.error
+  const [summary, setSummary] = useState(null)
+  const [summaryAttempt, setSummaryAttempt] = useState(0)
+  const [changedSelection, setChangedSelection] = useState(null)
   const [saving, setSaving] = useState(false)
   const [feedback, setFeedback] = useState(null)
-  const [attempt, setAttempt] = useState(0)
 
   useEffect(() => {
     const controller = new AbortController()
-    Promise.all([
-      getModalidades(controller.signal),
-      getMinhasModalidades(controller.signal),
-      api.get('/vinculos/alunos', { signal: controller.signal }).then(({ data }) => data),
-      api.get('/programas', { signal: controller.signal }).then(({ data }) => data),
-      listarAtividades({}, controller.signal),
-    ]).then(([catalog, mine, students, programs, activities]) => {
-      if (controller.signal.aborted) return
-      const selectedIds = mine.map((item) => item.id)
-      setSelected(new Set(selectedIds))
-      setState({ phase: 'ready', catalog, selected: mine, students, programs, activities, error: '' })
-    }).catch((error) => {
-      if (!controller.signal.aborted) setState((current) => ({ ...current, phase: 'error', error: getApiErrorMessage(error, 'Não foi possível carregar seu perfil.') }))
+    const options = { signal: controller.signal, skipGlobalLoading: true }
+    Promise.allSettled([
+      api.get('/vinculos/alunos', options).then(({ data }) => data.length),
+      api.get('/programas', options).then(({ data }) => data.length),
+      listarAtividades({}, controller.signal, options),
+    ]).then(([students, programs, activities]) => {
+      if (!controller.signal.aborted) setSummary({
+        students: students.value,
+        programs: programs.value,
+        activities: activities.value,
+        partial: [students, programs, activities].some((result) => result.status === 'rejected'),
+      })
     })
     return () => controller.abort()
-  }, [attempt])
+  }, [summaryAttempt])
 
   useEffect(() => {
     const heading = modalitiesHeadingRef.current
-    if (!heading || hash !== `#${heading.id}`) return
+    if (!loadedModalities || !heading || hash !== `#${heading.id}`) return
     heading.focus({ preventScroll: true })
     heading.scrollIntoView({ block: 'start' })
-  }, [hash, key, state.phase])
+  }, [hash, key, loadedModalities])
 
-  const selectedIds = useMemo(() => new Set([...selected]), [selected])
-  const isDirty = useMemo(() => {
-    const initial = new Set(state.selected.map((item) => item.id))
-    return initial.size !== selectedIds.size || [...initial].some((id) => !selectedIds.has(id))
-  }, [selectedIds, state.selected])
-  const personalActivities = state.activities.filter((item) => item.origem === 'PERSONALIZADA' && selectedIds.has(item.modalidadeId))
+  const initial = useMemo(() => new Set(mine.modalidades.map((item) => item.id)), [mine.modalidades])
+  const selected = changedSelection ?? initial
+  const isDirty = initial.size !== selected.size || [...initial].some((id) => !selected.has(id))
+  const removingModality = [...initial].some((id) => !selected.has(id))
+  const personalActivities = summary?.activities?.filter((item) => item.origem === 'PERSONALIZADA' && initial.has(item.modalidadeId))
 
   function toggleModality(id) {
-    setSelected((current) => {
-      const next = new Set(current)
-      if (next.has(id)) next.delete(id)
-      else next.add(id)
-      return next
-    })
+    const next = new Set(selected)
+    if (next.has(id)) next.delete(id)
+    else next.add(id)
+    setChangedSelection(next)
     setFeedback(null)
   }
 
@@ -73,8 +73,8 @@ export default function ProfessionalProfilePage() {
     setFeedback(null)
     try {
       const saved = await saveModalidades([...selected])
-      setSelected(new Set(saved.map((item) => item.id)))
-      setState((current) => ({ ...current, selected: saved }))
+      mine.replace(saved)
+      setChangedSelection(null)
       setFeedback({ type: 'success', message: 'Modalidades de atuação atualizadas.' })
     } catch (error) {
       setFeedback({ type: 'error', message: getApiErrorMessage(error, 'Não foi possível atualizar suas modalidades.') })
@@ -96,24 +96,31 @@ export default function ProfessionalProfilePage() {
           <span className="professional-profile-status"><i aria-hidden="true" /> Conta ativa</span>
         </section>
 
-        {state.phase === 'loading' ? <div className="professional-profile-state" role="status"><span className="professional-profile-spinner" aria-hidden="true" />Carregando seus dados...</div>
-          : state.phase === 'error' ? <div className="professional-profile-state is-error"><p role="alert">{state.error}</p><button type="button" className="profile-secondary-button" onClick={() => { setState((current) => ({ ...current, phase: 'loading', error: '' })); setAttempt((value) => value + 1) }}>Tentar novamente</button></div>
-            : <>
-              <section className="professional-profile-stats" aria-label="Resumo da sua conta">
-                <article className="professional-profile-stat"><span>Alunos vinculados</span><strong>{state.students.length}</strong><small>com acesso à sua área</small></article>
-                <article className="professional-profile-stat"><span>Programas de treino</span><strong>{state.programs.length}</strong><small>na sua carteira</small></article>
-                <article className="professional-profile-stat"><span>Atividades próprias</span><strong>{personalActivities.length}</strong><small>nas modalidades selecionadas</small></article>
-              </section>
+        <section className="professional-profile-stats" aria-label="Resumo da sua conta" aria-busy={!summary}>
+          <article className="professional-profile-stat"><span>Alunos vinculados</span><strong>{summary?.students ?? '—'}</strong><small>com acesso à sua área</small></article>
+          <article className="professional-profile-stat"><span>Programas de treino</span><strong>{summary?.programs ?? '—'}</strong><small>na sua carteira</small></article>
+          <article className="professional-profile-stat"><span>Atividades próprias</span><strong>{personalActivities?.length ?? '—'}</strong><small>nas modalidades selecionadas</small></article>
+        </section>
+        {summary?.partial && <div className="professional-profile-state">
+          <p role="status">Parte do resumo da sua conta está indisponível.</p>
+          <button type="button" className="profile-secondary-button" onClick={() => { setSummary(null); setSummaryAttempt((value) => value + 1) }}>Recarregar resumo</button>
+        </div>}
 
+        {mine.loading || global.loading ? <div className="professional-profile-state" role="status"><span className="professional-profile-spinner" aria-hidden="true" />Carregando modalidades...</div>
+          : mine.error || global.error ? <div className="professional-profile-state is-error">
+              <p role="alert">{mine.error || global.error}</p>
+              <button type="button" className="profile-secondary-button" onClick={mine.error ? mine.retry : global.retry}>Recarregar modalidades</button>
+            </div> : <>
               <section className="professional-profile-section" aria-labelledby="profile-modalities-title">
                 <div className="professional-profile-section__heading"><div><span>ATUAÇÃO</span><h2 id="profile-modalities-title" ref={modalitiesHeadingRef} tabIndex={-1}>Suas modalidades</h2><p>Escolha as áreas em que você trabalha. A Biblioteca e os programas usam essa seleção.</p></div><span className="professional-profile-selected-count">{selected.size} {selected.size === 1 ? 'selecionada' : 'selecionadas'}</span></div>
-                {state.catalog.length ? <div className="professional-profile-modalities" role="group" aria-labelledby="profile-modalities-title">{state.catalog.map((modality) => {
+                {global.modalidades.length ? <div className="professional-profile-modalities" role="group" aria-labelledby="profile-modalities-title">{global.modalidades.map((modality) => {
                   const checked = selected.has(modality.id)
                   return <button key={modality.id} type="button" className={`professional-profile-modality${checked ? ' is-selected' : ''}`} aria-pressed={checked} disabled={saving} onClick={() => toggleModality(modality.id)}>
                     <span className="professional-profile-modality__initial" aria-hidden="true">{modality.nome.trim().charAt(0).toLocaleUpperCase('pt-BR')}</span><span>{modality.nome}</span><span className="professional-profile-modality__check" aria-hidden="true">{checked ? '✓' : '+'}</span>
                   </button>
-                })}</div> : <p className="professional-profile-muted">Nenhuma modalidade disponível no catálogo.</p>}
-                <div className="professional-profile-actions"><div aria-live="polite">{feedback && <p className={`professional-profile-feedback is-${feedback.type}`} role={feedback.type === 'error' ? 'alert' : 'status'}>{feedback.message}</p>}</div><div className="professional-profile-actions__buttons">{isDirty && <button className="profile-secondary-button" type="button" onClick={() => { setSelected(new Set(state.selected.map((item) => item.id))); setFeedback(null) }} disabled={saving}>Descartar</button>}<button className="profile-save-button" type="button" onClick={handleSave} disabled={saving || !isDirty || selected.size === 0}>{saving ? 'Salvando...' : 'Salvar modalidades'}</button></div></div>
+                })}</div> : <div><p className="professional-profile-muted">Nenhuma modalidade disponível no catálogo.</p><button type="button" className="profile-secondary-button" onClick={global.retry}>Atualizar catálogo</button></div>}
+                {removingModality && <p className="professional-profile-muted" role="status">Para editar programas de uma modalidade removida, será preciso habilitá-la novamente.</p>}
+                <div className="professional-profile-actions"><div aria-live="polite">{feedback && <p className={`professional-profile-feedback is-${feedback.type}`} role={feedback.type === 'error' ? 'alert' : 'status'}>{feedback.message}</p>}</div><div className="professional-profile-actions__buttons">{isDirty && <button className="profile-secondary-button" type="button" onClick={() => { setChangedSelection(null); setFeedback(null) }} disabled={saving}>Descartar</button>}<button className="profile-save-button" type="button" onClick={handleSave} disabled={saving || !isDirty || selected.size === 0}>{saving ? 'Salvando...' : 'Salvar modalidades'}</button></div></div>
               </section>
 
               <section className="professional-profile-section professional-profile-account" aria-labelledby="account-details-title">

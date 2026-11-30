@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
-import { Link, useLocation, useParams } from 'react-router-dom'
-import { ArrowUpRight, Dumbbell, Layers3, Pencil, Tag } from 'lucide-react'
+import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
+import { ArrowUpRight, Copy, Dumbbell, Layers3, Pencil, Tag } from 'lucide-react'
 import PageAppBar from '../../components/PageAppBar.jsx'
 import ExerciseMedia from '../../components/ExerciseMedia.jsx'
 import { useModalidadesCatalogo } from '../../hooks/useModalidadesCatalogo.js'
@@ -10,6 +10,7 @@ import './ActivityDetail.css'
 export default function ActivityDetailPage() {
   const { id } = useParams()
   const location = useLocation()
+  const navigate = useNavigate()
   const catalog = useModalidadesCatalogo()
   const fromNavigation = location.state?.atividade?.id === id ? location.state.atividade : null
   const [state, setState] = useState({ id: null, phase: 'loading', activity: null, error: '' })
@@ -41,7 +42,8 @@ export default function ActivityDetailPage() {
   return (
     <main className="activity-detail-page">
       <div className="activity-detail-content">
-        <PageAppBar title="Detalhes do exercício" backTo={returnTo} backLabel="Voltar para a biblioteca" />
+        <PageAppBar title="Detalhes do exercício" backTo={returnTo} backLabel={location.state?.returnState ? 'Voltar à seleção' : 'Voltar para a biblioteca'}
+          onBack={location.state?.returnState ? () => navigate(returnTo, { replace: true, state: location.state.returnState }) : undefined} />
         {phase === 'loading' && <div className="activity-detail-state" role="status"><span className="loading-dot" aria-hidden="true" />Carregando exercício...</div>}
         {(phase === 'error' || phase === 'not-found') && <div className="activity-detail-state is-error"><p role="alert">{state.error}</p>{phase === 'error' && <button className="secondary-button compact-button" type="button" onClick={() => { setState({ id, phase: 'loading', activity: null, error: '' }); setAttempt((value) => value + 1) }}>Tentar novamente</button>}</div>}
         {phase === 'ready' && activity && <article className="activity-detail-card">
@@ -51,16 +53,22 @@ export default function ActivityDetailPage() {
               <h1>{activity.nome}</h1>
               {activity.descricao && <p>{activity.descricao}</p>}
             </div>
-            {activity.origem === 'PERSONALIZADA' && <Link className="activity-detail-edit" aria-label="Editar atividade" to={`/atividades/${encodeURIComponent(activity.id)}/editar`} state={{ returnTo: `/biblioteca/atividades/${encodeURIComponent(activity.id)}` }}><Pencil size={15} aria-hidden="true" /><span>Editar atividade</span><ArrowUpRight className="activity-detail-edit__arrow" size={14} aria-hidden="true" /></Link>}
+            <div className="activity-detail-actions">
+              <Link className="activity-detail-edit activity-detail-personalize" to={`/atividades/${encodeURIComponent(activity.id)}/personalizar`}
+                state={{ returnTo, returnState: location.state?.returnState, atividade: activity, cancelTo: location.pathname, cancelState: location.state }}>
+                <Copy size={15} aria-hidden="true" /> Personalizar exercício
+              </Link>
+              {activity.origem === 'PERSONALIZADA' && !location.state?.returnState && <Link className="activity-detail-edit" aria-label="Editar atividade" to={`/atividades/${encodeURIComponent(activity.id)}/editar`} state={{ returnTo: `/biblioteca/atividades/${encodeURIComponent(activity.id)}`, libraryReturnTo: returnTo }}><Pencil size={15} aria-hidden="true" /><span>Editar atividade</span><ArrowUpRight className="activity-detail-edit__arrow" size={14} aria-hidden="true" /></Link>}
+            </div>
           </header>
 
           <div className="activity-detail-media" aria-label={`Demonstração de ${activity.nome}`}>
             <div className="activity-detail-media__stage">
               {activity.midiaUrl
-                ? <ExerciseMedia src={activity.midiaUrl} alt={`Demonstração de ${activity.nome}`} className="activity-detail-video" autoPlay loop controls={false} interactive={false} fallback={<div className="activity-detail-no-media"><Dumbbell size={25} aria-hidden="true" /><p>Não foi possível carregar esta mídia. Confira se o link é direto para o arquivo.</p></div>} />
+                ? <ExerciseMedia src={activity.midiaUrl} alt={`Demonstração de ${activity.nome}`} className="activity-detail-video" autoPlay loop controls fallback={<div className="activity-detail-no-media"><Dumbbell size={25} aria-hidden="true" /><p>Não foi possível reproduzir esta mídia.</p></div>} />
                 : <div className="activity-detail-no-media"><Dumbbell size={25} aria-hidden="true" /><p>Vídeo não disponível para esta atividade.</p></div>}
             </div>
-            <div className="activity-detail-media__caption"><span><span className="activity-detail-media__live" aria-hidden="true" />Demonstração do movimento</span><span>{activity.midiaUrl ? 'Reprodução contínua' : 'Sem mídia cadastrada'}</span></div>
+            <div className="activity-detail-media__caption"><span><span className="activity-detail-media__live" aria-hidden="true" />Demonstração do movimento</span><span>{activity.midiaUrl ? 'Vídeo de demonstração' : 'Sem mídia cadastrada'}</span></div>
           </div>
 
           <section className="activity-detail-information" aria-label="Informações do exercício">

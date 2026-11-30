@@ -49,3 +49,20 @@
 @media (max-width: 650px) {
   .professional-layout { --professional-header-height: 3.75rem; }
 }
+
+@media (max-width: 700px) {
+  .professional-layout[data-editing-text] > .app-bottom-nav,
+  .professional-layout:has(:is(.training-program-form, .activities-page-shell) :is(button, a):active) > .app-bottom-nav {
+    visibility: hidden;
+  }
+
+  .professional-layout[data-editing-text] .configuration-form .configuration-submit {
+    position: static;
+  }
+}
+
+@media (max-height: 500px) {
+  .professional-layout .configuration-form .configuration-submit {
+    position: static;
+  }
+}

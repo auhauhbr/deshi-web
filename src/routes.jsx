@@ -8,9 +8,11 @@ import LandingPage from './pages/Landing/Landing.jsx'
 import ModalidadesPage from './pages/Modalidades/Modalidades.jsx'
 import StudentsPage from './pages/Students/Students.jsx'
 import StudentProfilePage from './pages/Students/StudentProfile.jsx'
+import WorkoutTemplates from './pages/TrainingProgram/WorkoutTemplates.jsx'
 import TrainingProgramEditorPage from './pages/TrainingProgram/TrainingProgramEditor.jsx'
 import AtividadesPage from './pages/Atividades/Atividades.jsx'
 import NovaAtividadePage from './pages/NovaAtividade/NovaAtividade.jsx'
+import PersonalizarAtividadePage from './pages/PersonalizarAtividade/PersonalizarAtividade.jsx'
 import ConfigurarAtividadePage from './pages/ConfigurarAtividade/ConfigurarAtividade.jsx'
 import BibliotecaPage from './pages/Biblioteca/Biblioteca.jsx'
 import ProfessionalProfilePage from './pages/ProfessionalProfile/ProfessionalProfile.jsx'
@@ -21,6 +23,7 @@ import SessionDetails from './pages/Sessions/SessionDetails.jsx'
 import SessionActivity from './pages/Sessions/SessionActivity.jsx'
 import RegisterExecution from './pages/Sessions/RegisterExecution.jsx'
 import CompletedSessions from './pages/Sessions/CompletedSessions.jsx'
+import { StudentProgressPage } from './pages/Reports/StudentProgress.jsx'
 import ProfilePage from './pages/Profile/Profile.jsx'
 import AcceptInvitePage from './pages/Invites/AcceptInvite.jsx'
 import SessionExpiredPage from './pages/SessionExpired/SessionExpired.jsx'
@@ -41,9 +44,13 @@ function AppRoutes() {
         <Route path="/perfil" element={<ProfessionalProfilePage />} />
         <Route path="/atividades/nova" element={<NovaAtividadePage />} />
         <Route path="/atividades/:id/editar" element={<NovaAtividadePage />} />
+        <Route path="/atividades/:id/personalizar" element={<PersonalizarAtividadePage />} />
         <Route path="/atividades/:id/configurar" element={<ConfigurarAtividadePage />} />
         <Route path="/alunos" element={<StudentsPage />} />
         <Route path="/alunos/:studentId" element={<StudentProfilePage />} />
+        <Route path="/modelos" element={<WorkoutTemplates />} />
+        <Route path="/modelos/novo" element={<TrainingProgramEditorPage isTemplate />} />
+        <Route path="/modelos/:templateId/editar" element={<TrainingProgramEditorPage isTemplate />} />
         <Route path="/alunos/:studentId/programas/novo" element={<TrainingProgramEditorPage />} />
         <Route path="/alunos/:studentId/programas/:programId/editar" element={<TrainingProgramEditorPage />} />
         <Route path="/professional/sessions/:sessionId" element={<ProfessionalSessionDetails />} />
@@ -51,6 +58,7 @@ function AppRoutes() {
       <Route path="/profile" element={<ProtectedRoute><ProfilePage /></ProtectedRoute>} />
       <Route path="/invites/accept" element={<ProtectedRoute><AcceptInvitePage /></ProtectedRoute>} />
       <Route path="/sessions/start" element={<ProtectedRoute><StartSession /></ProtectedRoute>} />
+      <Route path="/sessions/evolution" element={<ProtectedRoute profile="STUDENT"><StudentProgressPage /></ProtectedRoute>} />
       <Route path="/sessions/completed" element={<ProtectedRoute><CompletedSessions /></ProtectedRoute>} />
       <Route path="/sessions/:sessionId/activities/:activityId" element={<ProtectedRoute><SessionActivity /></ProtectedRoute>} />
       <Route path="/sessions/:sessionId" element={<ProtectedRoute><SessionDetails /></ProtectedRoute>} />

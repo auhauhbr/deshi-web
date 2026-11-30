@@ -1,3 +1,4 @@
+import ModalidadesEmpty from '../../components/ModalidadesEmpty.jsx'
 import { useEffect, useRef, useState } from 'react'
 import { useLocation, useNavigate, useParams } from 'react-router-dom'
 import { ArrowRight, Dumbbell, ImagePlus } from 'lucide-react'
@@ -8,8 +9,10 @@ import { useModalidadesCatalogo } from '../../hooks/useModalidadesCatalogo.js'
 import { atualizarAtividade, criarAtividade, listarAtividades } from '../../services/atividades.service.js'
 import './NovaAtividade.css'
 
+const muscleGroups = ['Peitoral', 'Costas', 'Ombros', 'Bíceps', 'Tríceps', 'Abdômen', 'Glúteos', 'Quadríceps', 'Posteriores de coxa', 'Panturrilhas', 'Corpo inteiro']
+
 export default function NovaAtividadePage() {
-  const catalogo = useModalidadesCatalogo({ skipGlobalLoading: true })
+  const catalogo = useModalidadesCatalogo({ includeGlobal: 'when-empty' })
   const location = useLocation()
   const navigate = useNavigate()
   const { id } = useParams()
@@ -92,7 +95,7 @@ export default function NovaAtividadePage() {
       const activity = isEditing
         ? await atualizarAtividade(id, { nome, modalidadeId, descricao, midiaUrl, grupoMuscular }, controller.signal)
         : await criarAtividade({ nome, modalidadeId, descricao, midiaUrl, grupoMuscular }, controller.signal)
-      if (!controller.signal.aborted) navigate(returnTo, { replace: true, state: isEditing ? { atividade: activity, returnTo: '/biblioteca' } : { atividadeCriada: true } })
+      if (!controller.signal.aborted) navigate(returnTo, { replace: true, state: isEditing ? { atividade: activity, returnTo: location.state?.libraryReturnTo || '/biblioteca' } : { atividadeCriada: true } })
     } catch (failure) {
       if (!controller.signal.aborted) setError(failure.message)
     } finally {
@@ -124,7 +127,7 @@ export default function NovaAtividadePage() {
                 {catalogo.loading ? <p className="catalog-status" role="status">Carregando modalidades...</p> : catalogo.error ? (
                   <div className="catalog-error"><p className="feedback error" role="alert">Não foi possível carregar as modalidades. {catalogo.error}</p><button className="secondary-button compact-button" type="button" onClick={catalogo.retry}>Recarregar modalidades</button></div>
                 ) : catalogo.modalidades.length === 0 && (
-                  <div className="catalog-error"><p className="catalog-status" role="status">Nenhuma modalidade disponível. Aguarde o catálogo para criar uma atividade.</p><button className="secondary-button compact-button" type="button" onClick={catalogo.retry}>Atualizar modalidades</button></div>
+                  <ModalidadesEmpty global={catalogo.global} returnTo={location.pathname} returnState={location.state} />
                 )}
               </div>
               <div className="field new-activity-field new-activity-field--wide">
@@ -135,7 +138,8 @@ export default function NovaAtividadePage() {
                 <label htmlFor="activity-muscle-group">Grupo muscular <span className="new-activity-optional">Opcional</span></label>
                 <select id="activity-muscle-group" name="grupoMuscular" value={grupoMuscular} onChange={(event) => setGrupoMuscular(event.target.value)} disabled={saving}>
                   <option value="">Não informado</option>
-                  {['Peitoral', 'Costas', 'Ombros', 'Bíceps', 'Tríceps', 'Abdômen', 'Glúteos', 'Quadríceps', 'Posteriores de coxa', 'Panturrilhas', 'Corpo inteiro'].map((group) => <option key={group} value={group}>{group}</option>)}
+                  {grupoMuscular && !muscleGroups.includes(grupoMuscular) && <option value={grupoMuscular}>{grupoMuscular}</option>}
+                  {muscleGroups.map((group) => <option key={group} value={group}>{group}</option>)}
                 </select>
               </div>
               <div className="field new-activity-field new-activity-field--wide">

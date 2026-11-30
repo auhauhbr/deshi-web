@@ -7,9 +7,9 @@ function throwApiError(error, fallback) {
   throw failure
 }
 
-export async function buscarPrograma(programId, signal) {
+export async function buscarPrograma(programId, signal, { skipGlobalLoading = false } = {}) {
   try {
-    const { data } = await api.get(`/programas/${encodeURIComponent(programId)}`, { signal })
+    const { data } = await api.get(`/programas/${encodeURIComponent(programId)}`, { signal, skipGlobalLoading })
     return data
   } catch (error) {
     throwApiError(error, 'Não foi possível carregar o programa de treino.')
@@ -31,5 +31,15 @@ export async function atualizarPrograma(programId, programa, signal) {
     return data
   } catch (error) {
     throwApiError(error, 'Não foi possível atualizar o programa de treino.')
+  }
+}
+
+export async function listarProgramas(signal) {
+  try {
+    const { data } = await api.get('/programas', { signal, skipGlobalLoading: true })
+    if (!Array.isArray(data)) throw new Error('A lista de programas não pôde ser confirmada.')
+    return data
+  } catch (error) {
+    throwApiError(error, 'Não foi possível carregar os programas de treino.')
   }
 }

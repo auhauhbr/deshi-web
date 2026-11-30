@@ -25,8 +25,9 @@ export function validarValoresAtividade(campos, entradas, form) {
   for (const campo of campos) {
     const { chave, tipo, obrigatorio, min, max, unidade } = campo
     const { label } = METRICAS_ATIVIDADE[chave]
-    const raw = (entradas[chave] ?? '').trim()
-    if (form.elements.namedItem(chave)?.validity.badInput) {
+    const input = (entradas[chave] ?? '').trim()
+    const raw = tipo === 'decimal' ? input.replace(',', '.') : input
+    if (form?.elements.namedItem(chave)?.validity.badInput) {
       errors[chave] = `Informe um número válido para ${label}.`
       continue
     }

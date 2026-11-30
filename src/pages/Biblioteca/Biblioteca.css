@@ -132,3 +132,9 @@
     transition-duration: .01ms !important;
   }
 }
+.library-origin-filters { flex-wrap: wrap; }
+.library-origin-filters .activity-chip { min-height: 44px; }
+.library-created a { color: inherit; text-decoration: underline; }
+@media (max-width: 700px) {
+  .library-refinements:has(.library-origin-filters) { flex-direction: column; align-items: stretch; }
+}

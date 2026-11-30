@@ -1,0 +1,18 @@
+.activity-customization-form .new-activity-layout { align-items: start; }
+.activity-customization-form .new-activity-fields { align-content: start; }
+.activity-customization-form .new-activity-preview { padding: .65rem; }
+.activity-customization-form .new-activity-preview__frame { min-height: 8rem; max-height: 18rem; }
+.activity-customization-media { pointer-events: auto; }
+.activity-customization-assignments { margin-block: 1rem; }
+.activity-customization-assignments h3, .activity-customization-assignments p { margin: 0 0 .4rem; }
+.activity-customization-habit { padding-top: .35rem; }
+.activity-customization-habit > label { display: flex; align-items: center; gap: .6rem; min-height: 44px; }
+.activity-customization-advanced { border: 1px solid var(--color-professional-border); border-radius: .7rem; padding-inline: .65rem; }
+.activity-customization-advanced > summary { cursor: pointer; line-height: 1.25; padding-block: .75rem; min-height: 44px; }
+.activity-customization-advanced .field, .activity-customization-advanced fieldset { margin-bottom: .6rem; }
+.activity-customization-advanced :focus-visible, .activity-customization-habit input:focus-visible { outline: 2px solid var(--color-border-focus); outline-offset: 2px; }
+
+@media (max-width: 720px) {
+  .activity-customization-form .new-activity-preview { grid-row: 1; }
+  .activity-customization-form .new-activity-preview__frame { max-height: 13rem; }
+}
