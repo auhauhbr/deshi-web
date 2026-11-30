@@ -219,6 +219,13 @@ main.invite-page > header.app-header.invite-header {
 }
 .invite-code-barcode { width: 4rem; height: 2.5rem; background: repeating-linear-gradient(90deg, #f3fff9 0 2px, transparent 2px 4px, #f3fff9 4px 5px, transparent 5px 8px, #f3fff9 8px 11px, transparent 11px 13px); opacity: .82; }
 
+.invite-lookup-status {
+  margin: 0;
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-sm);
+}
+.invite-lookup-status:not(:empty) { margin-top: 1rem; }
+
 .invite-message {
   margin: 1rem 0 0;
   padding: .8rem 1rem;
