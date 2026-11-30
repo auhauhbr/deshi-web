@@ -4,7 +4,7 @@ import AppBottomNav from '../../components/AppBottomNav.jsx'
 import StudentButton from '../../components/StudentButton.jsx'
 import StudentHeader from '../../components/StudentHeader.jsx'
 import { getApiErrorMessage } from '../../services/authService.js'
-import { getStudentPrograms, getStudentSessions } from '../../services/sessionService.js'
+import { getStudentSessions } from '../../services/sessionService.js'
 import { useStudentEntrance } from '../../hooks/useStudentEntrance.js'
 import './StartSession.css'
 import './SessionDetails.css'
@@ -34,12 +34,10 @@ function CompletedSessions() {
 
     async function loadSessions() {
       try {
-        const [history, programs] = await Promise.all([getStudentSessions(), getStudentPrograms()])
-        const programNames = new Map(programs.map((program) => [String(program.id), program.name]))
+        const history = await getStudentSessions()
         const visibleSessions = history
           .filter((session) => ['COMPLETED', 'INTERRUPTED'].includes(session.status))
           .sort((first, second) => new Date(second.finishedAt || second.startedAt) - new Date(first.finishedAt || first.startedAt))
-          .map((session) => ({ ...session, programName: programNames.get(String(session.programId)) || 'Programa de treino' }))
 
         if (isCurrent) setSessions(visibleSessions)
       } catch (error) {
@@ -89,8 +87,9 @@ function CompletedSessions() {
                 <Link to={`/sessions/${session.id}`} className="completed-session-card">
                   <span className={`completed-session-icon${session.status === 'INTERRUPTED' ? ' is-interrupted' : ''}`} aria-hidden="true">{session.status === 'INTERRUPTED' ? '!' : '✓'}</span>
                   <span className="completed-session-info">
-                    <strong>{session.status === 'INTERRUPTED' ? 'Treino interrompido' : 'Treino concluído'}</strong>
-                    <small className="completed-session-program">{session.programName}</small>
+                    <strong>{session.status === 'INTERRUPTED' ? 'Treino interrompido' :
+                      session.activities?.every(activity => activity.status === 'COMPLETED') ? 'Treino concluído' : 'Treino encerrado com pendências'}</strong>
+                    <small className="completed-session-program">{session.programName || 'Título histórico indisponível'}</small>
                     <small>Início: {formatSessionDate(session.startedAt)}</small>
                     {session.finishedAt && <small>Término: {formatSessionDate(session.finishedAt)}</small>}
                     <small>{session.activities?.length || 0} {session.activities?.length === 1 ? 'atividade' : 'atividades'}</small>

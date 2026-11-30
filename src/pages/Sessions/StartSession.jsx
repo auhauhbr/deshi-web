@@ -1,5 +1,5 @@
 import ModalityIcon from '../../components/ModalityIcon.jsx'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import {
   getStudentPrograms,
@@ -31,6 +31,8 @@ function StartSession() {
   const [previewProgramId, setPreviewProgramId] = useState('')
   const [isLoading, setIsLoading] = useState(true)
   const [isSubmitting, setIsSubmitting] = useState(false)
+  const startPending = useRef(false)
+  const [startUncertain, setStartUncertain] = useState(false)
   const [message, setMessage] = useState('')
   const [isProgramLoadError, setIsProgramLoadError] = useState(false)
   const [historyWarning, setHistoryWarning] = useState('')
@@ -91,6 +93,7 @@ function StartSession() {
           return includesToday || weekSessions.some((session) => String(session.programId) === String(program.id))
         }).map((program) => String(program.id))
         setRecommendedTodayIds(recommended)
+        setStartUncertain(false)
       } catch (error) {
         if (isCurrent) {
           setIsProgramLoadError(true)
@@ -107,12 +110,15 @@ function StartSession() {
 
 async function handleStartSession(event, programId = selectedProgram) {
   event?.preventDefault()
+  if (startPending.current || startUncertain) return
 
   if (!programId) {
     setMessage('Selecione um programa para iniciar sua sessão.')
     return
   }
 
+  startPending.current = true
+  const prior = new Set(activeSessions.map(item => item.id))
   try {
     setIsSubmitting(true)
     setMessage('')
@@ -120,36 +126,28 @@ async function handleStartSession(event, programId = selectedProgram) {
     setSelectedProgram(programId)
     const session = await startSession(programId)
     const selectedProgramData = programs.find((program) => String(program.id) === String(programId))
-    if (session && Array.isArray(session.activities)) {
-      session.activities = session.activities.map((activity) => {
-        const source = selectedProgramData?.activities?.find((item) => String(item.activityId) === String(activity.activityId))
-        return {
-          ...activity,
-          nome: activity.nome || source?.nome,
-            midiaUrl: activity.midiaUrl || source?.midiaUrl,
-            grupoMuscular: activity.grupoMuscular || source?.grupoMuscular,
-          prescribed: activity.prescribed || source?.prescribed,
-        }
-      })
-    }
-
-    if (!session?.id) {
-      setMessage('A API iniciou a sessão, mas não retornou o identificador esperado.')
-      return
-    }
+    if (!session?.id) throw new Error('A API não confirmou o identificador da sessão.')
 
     navigate(`/sessions/${session.id}`, {
       replace: true,
       state: { session, programName: selectedProgramData?.name }
     })
   } catch (error) {
-    setMessage(
-      getApiErrorMessage(
-        error,
-        'Não foi possível iniciar a sessão. Tente novamente.'
-      )
-    )
+    const status = error.response?.status
+    if (!status || status >= 500) {
+      try {
+        const history = await getStudentSessions()
+        const persisted = history.find(item => item.programId === programId && !prior.has(item.id) && ['IN_PROGRESS', 'PAUSED'].includes(item.status))
+        if (persisted) { navigate('/sessions/' + persisted.id, { replace: true, state: { session: persisted } }); return }
+      } catch {
+        setStartUncertain(true)
+        setMessage('A sessão pode ter sido criada. Atualize a lista de treinos antes de tentar novamente.')
+        return
+      }
+    }
+    setMessage(getApiErrorMessage(error, 'Não foi possível iniciar a sessão. Tente novamente.'))
   } finally {
+    startPending.current = false
     setIsSubmitting(false)
   }
 }
@@ -302,7 +300,7 @@ async function handleStartSession(event, programId = selectedProgram) {
           {message && (
             <div className="session-message-history" role="alert">
               <p>{message}</p>
-              {isProgramLoadError && (
+              {(isProgramLoadError || startUncertain) && (
                 <StudentButton variant="secondary" onClick={() => { setMessage(''); setIsLoading(true); setLoadAttempt((attempt) => attempt + 1) }}>
                   Tentar novamente
                 </StudentButton>

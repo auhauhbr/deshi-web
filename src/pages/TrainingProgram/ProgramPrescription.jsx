@@ -55,15 +55,19 @@ export default function ProgramPrescription({ activity, definition, review, retr
       })}
     </ul>}
     <div className="program-prescription-fields">
-      {visible.map(({ chave, tipo, obrigatorio, unidade }) => {
+      {visible.map(({ chave, tipo, obrigatorio, unidade, min, max }) => {
         const fieldId = `meta-${id}-${chave}`
         const error = (showErrors || touched[chave]) && review.errors?.[chave]
         return <div className="training-program-field" key={chave}>
           <label htmlFor={fieldId}>{METRICAS_ATIVIDADE[chave].label}{['kg', 'm', 's'].includes(unidade) ? ` (${UNIDADES_ATIVIDADE[unidade]})` : ''}{obrigatorio && !partial ? ' *' : ''}</label>
-          <input id={fieldId} inputMode={tipo === 'decimal' ? 'decimal' : 'numeric'} value={entries[chave] ?? ''}
+          <input id={fieldId} type={tipo === 'decimal' ? 'text' : 'number'} min={min ?? METRICAS_ATIVIDADE[chave].min} max={max}
+            step={tipo === 'decimal' ? 'any' : 1} placeholder={obrigatorio && !partial ? undefined : 'Em aberto para o aluno'} inputMode={tipo === 'decimal' ? 'decimal' : 'numeric'} value={entries[chave] ?? ''}
             required={obrigatorio && !partial} disabled={disabled} aria-invalid={Boolean(error)} aria-describedby={error ? fieldId + '-erro' : undefined}
             onBlur={() => setTouched((current) => ({ ...current, [chave]: true }))}
             onChange={(event) => onChange({ ...entries, [chave]: event.target.value })} />
+          {!error && chave === 'series' && entries[chave]?.trim() && <small className="training-program-field__hint">
+            Meta de {entries[chave]} {entries[chave] === '1' ? 'série' : 'séries'}
+          </small>}
           {error && <span className="training-program-field__error" id={fieldId + '-erro'}>{error}</span>}
         </div>
       })}

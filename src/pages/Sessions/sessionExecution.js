@@ -36,3 +36,37 @@ export function recordedExecution(activity) {
   }
   return values
 }
+
+export function executionUnits(activity) {
+  return activity.execution?.series ?? (activity.execution?.unit ? [activity.execution.unit] : [])
+}
+
+export function editableExecutionFields(fields) {
+  return fields.filter(({ chave }) => !['series', 'rounds', 'descansoSegundos'].includes(chave))
+}
+
+export const measuredField = (field) => ['duracaoSegundos', 'duracaoRoundSegundos'].includes(field.chave) && field.obrigatorio
+
+export function preparedExecution(activity, fields, latest, { correction = false } = {}) {
+  const source = latest ? latest.values : activity.prescribed ?? {}
+  return Object.fromEntries(fields.flatMap((field) => {
+    if ((!correction && measuredField(field)) || !Object.hasOwn(source, field.chave)) return []
+    return [[field.chave, String(source[field.chave])]]
+  }))
+}
+
+export function measuredWindow(intervals = [], after, now, live) {
+  return intervals.reduce((total, interval) => {
+    const start = Math.max(after ? new Date(after).getTime() : -Infinity, new Date(interval.startedAt).getTime())
+    const end = interval.endedAt ? new Date(interval.endedAt).getTime() : live ? now : start
+    return total + (Number.isFinite(end - start) ? Math.max(0, end - start) : 0)
+  }, 0)
+}
+
+export function clock(ms = 0) {
+  const seconds = Math.floor(Math.max(0, ms) / 1000)
+  const hours = Math.floor(seconds / 3600)
+  const parts = [Math.floor(seconds % 3600 / 60), seconds % 60]
+  if (hours) parts.unshift(hours)
+  return parts.map(value => String(value).padStart(2, '0')).join(':')
+}

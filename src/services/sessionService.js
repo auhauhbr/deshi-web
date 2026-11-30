@@ -116,3 +116,26 @@ export async function getActivityExecutionFields(sessionId, activityId, signal) 
   if (!Array.isArray(data.campos)) throw new Error('A API retornou métricas inválidas para esta atividade.')
   return data.campos
 }
+
+const activityPath = (sessionId, activityId) =>
+  `/sessions/${encodeURIComponent(sessionId)}/activities/${encodeURIComponent(activityId)}`
+
+export async function getSessionState(sessionId, signal) {
+  const { data } = await api.get(`/sessions/${encodeURIComponent(sessionId)}/state`, { signal, skipGlobalLoading: true })
+  return data
+}
+
+export async function recordSessionUnit(sessionId, activityId, unit) {
+  const { data } = await api.post(activityPath(sessionId, activityId) + '/units', unit, { skipGlobalLoading: true })
+  return data
+}
+
+export async function reviseSessionUnit(sessionId, activityId, unit) {
+  const { data } = await api.patch(activityPath(sessionId, activityId) + '/units', unit, { skipGlobalLoading: true })
+  return data
+}
+
+export async function addSessionObservation(sessionId, activityId, observation) {
+  const { data } = await api.post(activityPath(sessionId, activityId) + '/observations', { observation }, { skipGlobalLoading: true })
+  return data
+}

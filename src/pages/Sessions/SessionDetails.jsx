@@ -7,11 +7,13 @@ import StudentButton from '../../components/StudentButton.jsx'
 import HelpfulRating from '../../components/kokonutui/helpful-rating.jsx'
 import StudentHeader from '../../components/StudentHeader.jsx'
 import ExerciseMedia from '../../components/ExerciseMedia.jsx'
-import { executionSummary, recordedExecution } from './sessionExecution.js'
+import ExecutionUnits from './ExecutionUnits.jsx'
+import { executionSummary, executionUnits, recordedExecution } from './sessionExecution.js'
 import SessionActionSlider from './SessionActionSlider.jsx'
 import {
   finishSession,
   getStudentPrograms,
+  getSessionState,
   getStudentSessions,
   interruptSession,
   pauseSession,
@@ -99,23 +101,32 @@ function getActivityTimeSummary(activity, session, now) {
     : ''
 }
 
-function SessionDetails() {
+export default function SessionDetailsPage() {
   const { sessionId, programId } = useParams()
+  return <SessionDetails key={sessionId ?? 'preview:' + programId} sessionId={sessionId} programId={programId} />
+}
+
+function SessionDetails({ sessionId, programId }) {
   const isProgramPreview = Boolean(programId)
   const { state } = useLocation()
   const navigate = useNavigate()
+  const previewProgram = state?.program
   const [session, setSession] = useState(isProgramPreview ? null : (state?.session?.id === sessionId ? state.session : null))
   const [programName, setProgramName] = useState(state?.programName || '')
+  const [professionalName, setProfessionalName] = useState(state?.session?.professionalName || '')
   const [isLoading, setIsLoading] = useState(isProgramPreview ? !state?.program : !session)
   const [message, setMessage] = useState('')
   const [timeActionMessage, setTimeActionMessage] = useState('')
+  const [requiresSync, setRequiresSync] = useState(!isProgramPreview)
+  const sessionActionPending = useRef(false)
   const [isUpdatingSession, setIsUpdatingSession] = useState(false)
   const previewStartPending = useRef(false)
+  const [previewUncertain, setPreviewUncertain] = useState(false)
   const [showFinishConfirm, setShowFinishConfirm] = useState(false)
   const [justFinished, setJustFinished] = useState(false)
   const [ratingSessionId, setRatingSessionId] = useState(null)
   const sessionHeadingRef = useRef(null)
-  const [now, setNow] = useState(Date.now())
+  const [now, setNow] = useState(() => Date.now())
 
   useEffect(() => {
     let isCurrent = true
@@ -124,36 +135,23 @@ function SessionDetails() {
       try {
         if (isProgramPreview) {
           const programs = await getStudentPrograms()
-          const program = state?.program?.id === programId ? state.program : programs.find((item) => String(item.id) === String(programId))
+          const program = previewProgram?.id === programId ? previewProgram : programs.find((item) => String(item.id) === String(programId))
           if (!program) throw new Error('Programa não encontrado.')
+          if (!isCurrent) return
           setProgramName(program.name)
-          setSession({ id: `preview-${program.id}`, programId: program.id, professionalName: program.professionalName, status: 'PREVIEW', startedAt: null, activities: (program.activities || []).map((activity, index) => ({ ...activity, order: activity.order || index + 1, status: 'PENDING', prescribed: activity.prescribed })) })
+          setSession({ id: `preview-${program.id}`, programId: program.id, professionalName: program.professionalName, modalityId: program.modalidadeId, status: 'PREVIEW', startedAt: null, activities: (program.activities || []).map((activity, index) => ({ ...activity, order: activity.order || index + 1, status: 'PENDING', prescribed: activity.prescribed })) })
           return
         }
-        const [sessions, programs] = await Promise.all([
-          session?.id === sessionId ? Promise.resolve([]) : getStudentSessions(),
-          getStudentPrograms(),
-        ])
-        const foundSession = session?.id === sessionId ? session : state?.session?.id === sessionId ? state.session : sessions.find((item) => item.id === sessionId)
-        const matchingProgram = programs.find(
-          (program) => program.id === foundSession?.programId,
-        )
-
+        const foundSession = await getSessionState(sessionId)
         if (isCurrent) {
-          if (matchingProgram?.name) setProgramName(matchingProgram.name)
-          if (foundSession) {
-            setSession((current) => ({
-              ...foundSession,
-              activities: (foundSession.activities || []).map((activity) => ({
-                ...activity,
-                nome: activity.nome || matchingProgram?.activities?.find(
-                  (programActivity) => String(programActivity.activityId) === String(activity.activityId),
-                )?.nome,
-              })),
-              professionalName: foundSession.professionalName || matchingProgram?.professionalName || current?.professionalName,
-            }))
-          }
-          else setMessage('A sessão não foi encontrada no seu histórico.')
+          setProgramName(foundSession.programName || '')
+          setSession(foundSession)
+          setRequiresSync(false)
+          // A reconciliação da sessão depende só do estado persistido; esse nome é complementar.
+          void getStudentPrograms({ skipGlobalLoading: true }).then(programs => {
+            const name = programs.find(program => program.id === foundSession.programId)?.professionalName
+            if (isCurrent && name) setProfessionalName(name)
+          }).catch(() => {})
         }
       } catch (error) {
         if (isCurrent) {
@@ -169,7 +167,7 @@ function SessionDetails() {
     return () => {
       isCurrent = false
     }
-  }, [sessionId, programId, isProgramPreview])
+  }, [sessionId, programId, isProgramPreview, previewProgram])
 
   useEffect(() => {
     if (session?.status !== 'IN_PROGRESS') return undefined
@@ -211,17 +209,25 @@ function SessionDetails() {
   const activityCount = activities.length
   const progressPercent = activityCount ? Math.round((completedActivities / activityCount) * 100) : 0
   const sessionEnd = session.finishedAt ? new Date(session.finishedAt).getTime() : now
-  const activeSessionPauseMs = session.pauseStartedAt
-    ? getDurationFromStart(session.pauseStartedAt, now)
-    : 0
-  const elapsedSessionMs = Math.max(
-    0,
-    getDurationFromStart(session.startedAt, sessionEnd)
-      - (session.pausedDurationMs || 0)
-      - activeSessionPauseMs,
-  )
+  const elapsedSessionMs = getDurationFromStart(session.startedAt, sessionEnd)
+  const statusTitle = session.status === 'COMPLETED'
+    ? completedActivities === activityCount ? 'TREINO CONCLUÍDO' : 'TREINO ENCERRADO COM PENDÊNCIAS'
+    : session.status === 'INTERRUPTED' ? 'TREINO INTERROMPIDO' : session.status === 'PAUSED' ? 'TREINO PAUSADO' : 'TREINO EM ANDAMENTO'
+
+  async function reconcileSession() {
+    try {
+      setSession(await getSessionState(sessionId))
+      setRequiresSync(false)
+      setTimeActionMessage('Estado conferido no servidor.')
+    } catch (error) {
+      setRequiresSync(true)
+      setTimeActionMessage(getApiErrorMessage(error, 'Conecte-se para conferir a sessão antes de tentar novamente.'))
+    }
+  }
 
   async function executeSessionAction(resolvedAction) {
+    if (requiresSync || sessionActionPending.current) return false
+    sessionActionPending.current = true
     setIsUpdatingSession(true)
     setTimeActionMessage('')
 
@@ -233,21 +239,7 @@ function SessionDetails() {
         interrupt: interruptSession,
       }[resolvedAction]
       const updatedSession = await update(session.id)
-      setSession((current) => ({
-        ...updatedSession,
-        professionalName: updatedSession.professionalName || current.professionalName,
-        activities: updatedSession.activities.map((updatedActivity) => {
-          const currentActivity = current.activities.find((item) => item.activityId === updatedActivity.activityId)
-          return {
-            ...updatedActivity,
-            nome: updatedActivity.nome || currentActivity?.nome,
-            descricao: updatedActivity.descricao || currentActivity?.descricao,
-            midiaUrl: updatedActivity.midiaUrl || currentActivity?.midiaUrl,
-            prescribed: updatedActivity.prescribed || currentActivity?.prescribed,
-            executionValues: updatedActivity.executionValues || currentActivity?.executionValues,
-          }
-        }),
-      }))
+      setSession(updatedSession)
       setShowFinishConfirm(false)
       if (resolvedAction === 'finish' && updatedSession.status === 'COMPLETED') {
         setRatingSessionId(updatedSession.id)
@@ -256,22 +248,40 @@ function SessionDetails() {
       }
       return true
     } catch (error) {
-      setTimeActionMessage(getApiErrorMessage(error, 'Não foi possível atualizar o estado da sessão.'))
+      const status = error.response?.status
+      if (!status || status >= 500 || status === 409) {
+        setShowFinishConfirm(false)
+        setRequiresSync(true)
+        await reconcileSession()
+      } else setTimeActionMessage(getApiErrorMessage(error, 'Não foi possível atualizar o estado da sessão.'))
       return false
     } finally {
+      sessionActionPending.current = false
       setIsUpdatingSession(false)
     }
   }
 
   async function startPreview() {
-    if (previewStartPending.current || !programId) return
+    if (previewStartPending.current || previewUncertain || !programId) return
     previewStartPending.current = true
     setIsUpdatingSession(true)
     setTimeActionMessage('')
     try {
       const started = await startSession(programId)
+      if (!started?.id) throw new Error('A API não confirmou o identificador da sessão.')
       navigate(`/sessions/${started.id}`, { replace: true, state: { session: started, programName } })
     } catch (error) {
+      const status = error.response?.status
+      if (!status || status >= 500) {
+        try {
+          const existing = (await getStudentSessions()).find(item => item.programId === programId && ['IN_PROGRESS', 'PAUSED'].includes(item.status))
+          if (existing) { navigate('/sessions/' + existing.id, { replace: true, state: { session: existing } }); return }
+        } catch {
+          setPreviewUncertain(true)
+          setTimeActionMessage('A criação pode ter sido confirmada. Volte aos treinos para conferir antes de reenviar.')
+          return
+        }
+      }
       setTimeActionMessage(getApiErrorMessage(error, 'Não foi possível iniciar a sessão.'))
     } finally {
       previewStartPending.current = false
@@ -303,10 +313,10 @@ function SessionDetails() {
         <section className="workout-session-summary" aria-label="Resumo do treino">
           <div className="workout-summary-heading">
             <div>
-              <p className="session-eyebrow">{isProgramPreview ? 'VISUALIZAÇÃO DO PROGRAMA' : session.status === 'IN_PROGRESS' ? 'TREINO EM ANDAMENTO' : session.status === 'PAUSED' ? 'TREINO PAUSADO' : session.status === 'COMPLETED' ? 'TREINO CONCLUÍDO' : 'TREINO INTERROMPIDO'}</p>
+              <p className="session-eyebrow">{isProgramPreview ? 'VISUALIZAÇÃO DO PROGRAMA' : statusTitle}</p>
               <h1 ref={sessionHeadingRef} tabIndex={-1}>{programName || 'Seu treino'}</h1>
             </div>
-            {session.professionalName && <span className="workout-coach-name">com {session.professionalName}</span>}
+            {(session.professionalName || professionalName) && <span className="workout-coach-name">com {session.professionalName || professionalName}</span>}
           </div>
 
           {!isProgramPreview && <p className="workout-session-times">
@@ -327,14 +337,15 @@ function SessionDetails() {
             <span style={{ width: `${progressPercent}%` }} />
           </div>}
 
-          {isProgramPreview ? <div className="workout-preview-actions"><button className="workout-preview-back" type="button" onClick={() => navigate(state?.returnTo || '/sessions/start')}>← <span>Voltar</span></button><StudentButton variant="primary" className="session-start-button" onClick={startPreview} busy={isUpdatingSession}>Iniciar sessão</StudentButton></div> : ['IN_PROGRESS', 'PAUSED'].includes(session.status) && (
+          {isProgramPreview ? <div className="workout-preview-actions"><button className="workout-preview-back" type="button" onClick={() => navigate(state?.returnTo || '/sessions/start')}>← <span>Voltar</span></button><StudentButton variant="primary" className="session-start-button" onClick={startPreview} busy={isUpdatingSession} disabled={previewUncertain}>Iniciar sessão</StudentButton></div> : ['IN_PROGRESS', 'PAUSED'].includes(session.status) && (
             <SessionActionSlider
               status={session.status}
-              busy={isUpdatingSession}
+              busy={isUpdatingSession || requiresSync}
               onAction={handleSessionAction}
             />
           )}
 
+          {!isProgramPreview && requiresSync && <StudentButton variant="secondary" onClick={reconcileSession}>Conferir sessão</StudentButton>}
           {timeActionMessage && !showFinishConfirm && <p className="session-message" role="alert">{timeActionMessage}</p>}
 
           {showFinishConfirm && (
@@ -362,6 +373,8 @@ function SessionDetails() {
           )}
         </section>
 
+        {['COMPLETED', 'INTERRUPTED'].includes(session.status) && session.timing && session.timing.coverage !== 'intervals' &&
+          <p className="session-message">Esta sessão tem dados históricos de tempo parciais.</p>}
         {session.status === 'COMPLETED' && ratingSessionId === session.id && <WorkoutRating
           key={session.id}
           sessionId={session.id}
@@ -413,6 +426,10 @@ function SessionDetails() {
                       </small>}
                     </span>
                   </button>
+                  {executionUnits(activity).length > 0 && <details className="session-activity-records">
+                    <summary>Ver registros de {activity.nome || 'atividade'}</summary>
+                    <ExecutionUnits activity={activity} />
+                  </details>}
                 </li>
               })}
             </ol>
@@ -425,5 +442,3 @@ function SessionDetails() {
     </main>
   )
 }
-
-export default SessionDetails
