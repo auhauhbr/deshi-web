@@ -3,24 +3,31 @@ import { Activity, ArrowRight, ClipboardCheck, Dumbbell, MessageCircle, UsersRou
 import { Link } from 'react-router-dom'
 import BrandLogo from '../../components/BrandLogo.jsx'
 import AnimatedContent from '../../components/AnimatedContent.jsx'
+import BorderGlow from '../../components/BorderGlow.jsx'
 import CodeSlots from '../../components/CodeSlots.jsx'
 import DriftWall from '../../components/DriftWall.jsx'
 import Grainient from '../../components/Grainient.jsx'
 import VariableProximity from '../../components/VariableProximity.jsx'
 import SlideTextButton from '../../components/kokonutui/slide-text-button.jsx'
 import { MarkerText, Mark } from '../../components/kokonutui/marker-text.jsx'
+import landingCard1 from '../../assets/landing-cards/deshi-img-1.png'
+import landingCard2 from '../../assets/landing-cards/deshi-img-2.png'
+import landingCard3 from '../../assets/landing-cards/deshi-img-3.png'
+import landingCard4 from '../../assets/landing-cards/deshi-img-4.png'
+import landingCard5 from '../../assets/landing-cards/deshi-img-5.png'
+import landingCard6 from '../../assets/landing-cards/deshi-img-6.png'
 import './Landing.css'
 
 const currentYear = new Date().getFullYear()
 const DEMO_INVITE_CODE = '3JXN38MX'
 const GRAINIENT_COLORS = ['#111d20', '#0c493d', '#31d883']
 const DRIFT_ITEMS = [
-  { title: 'Força', category: 'Musculação', accent: '#00d9a0' },
-  { title: 'Técnica', category: 'Artes marciais', accent: '#14856c' },
-  { title: 'Ritmo', category: 'Condicionamento', accent: '#42e88b' },
-  { title: 'Controle', category: 'Calistenia', accent: '#00bd8b' },
-  { title: 'Potência', category: 'Treino funcional', accent: '#00d9a0' },
-  { title: 'Evolução', category: 'Acompanhamento', accent: '#14856c' }
+  { title: 'Força', category: 'Musculação', image: landingCard2, accent: '#00d9a0' },
+  { title: 'Técnica', category: 'Artes marciais', image: landingCard1, accent: '#14856c' },
+  { title: 'Ritmo', category: 'Condicionamento', image: landingCard5, accent: '#42e88b' },
+  { title: 'Controle', category: 'Calistenia', image: landingCard4, accent: '#00bd8b' },
+  { title: 'Potência', category: 'Treino funcional', image: landingCard3, accent: '#00d9a0' },
+  { title: 'Evolução', category: 'Acompanhamento', image: landingCard6, accent: '#14856c' }
 ]
 
 function LandingPage() {
@@ -89,7 +96,7 @@ function LandingPage() {
                 />
               </h1>
               <p className="landing-hero-description">
-                Organize sua clientela, monte programas sob medida e acompanhe como cada sessão aconteceu — da primeira série ao retorno do aluno.
+                Planeje programas, organize seus alunos e acompanhe cada sessão — da primeira série ao registro do treino.
               </p>
               <div className="landing-hero-actions">
                 <SlideTextButton
@@ -100,68 +107,67 @@ function LandingPage() {
                 />
                 <Link className="landing-text-link" to="/login">Já tenho uma conta <ArrowRight aria-hidden="true" /></Link>
               </div>
-              <p className="landing-audience-note">Para quem ensina musculação, luta, funcional, calistenia e outras modalidades.</p>
+              <p className="landing-audience-note">Para profissionais independentes de musculação, luta, funcional, calistenia e outras modalidades.</p>
             </div>
 
-            <div className="landing-hero-visual" aria-label="Modalidades acompanhadas pela DESHI">
-              <DriftWall
-                items={DRIFT_ITEMS}
-                className="landing-drift-wall"
-                columns={3}
-                tileWidth={150}
-                tileHeight={185}
-                gap={12}
-                radius={14}
-                tilt={10}
-                turn={-7}
-                perspective={1100}
-                depth={82}
-                speed={24}
-                direction="up"
-                variance={0.28}
-                parallax={0.26}
-                lift={30}
-                fade={0.2}
-                dim={0.84}
-                overlayColor="transparent"
-              />
-              <div className="landing-visual-index" aria-hidden="true">
-                <Dumbbell />
-                <span>Treino com<br />acompanhamento</span>
-              </div>
-              <p className="landing-visual-note" aria-hidden="true">Seu trabalho, no seu ritmo.</p>
-            </div>
+            <DriftWall
+              items={DRIFT_ITEMS}
+              className="landing-drift-wall"
+              columns={3}
+              tileWidth="calc(33.333cqw - 12px)"
+              tileHeight={250}
+              gap={12}
+              radius={14}
+              tilt={10}
+              turn={-7}
+              planeScale={0.955}
+              perspective={1100}
+              depth={0}
+              speed={24}
+              direction="up"
+              variance={0.28}
+              parallax={0.26}
+              lift={30}
+              dim={0.84}
+              overlayColor="transparent"
+            />
           </div>
         </section>
 
         <section className="landing-practice" id="profissionais" aria-labelledby="landing-practice-title">
           <div className="landing-container landing-practice-grid">
             <AnimatedContent className="landing-section-intro" distance={16} duration={0.7} initialOpacity={0.08}>
-              <h2 id="landing-practice-title">Mais tempo para orientar. Menos tempo procurando informação.</h2>
-              <p>Seu trabalho é individual. A organização também pode ser: cada aluno, programa e registro acessível quando você precisa.</p>
+              <h2 id="landing-practice-title">Mais foco no aluno. Menos rotina dispersa.</h2>
+              <p>A DESHI reúne programas e registros em uma rotina só: você prepara cada treino, acompanha o que foi executado e sabe por onde continuar.</p>
             </AnimatedContent>
             <AnimatedContent className="landing-benefit-grid" distance={18} duration={0.72} initialOpacity={0.06} stagger={0.12}>
-              <article className="landing-benefit">
-                <span className="landing-benefit-icon"><UsersRound aria-hidden="true" /></span>
-                <h3>Cada aluno, uma história</h3>
-                <MarkerText className="landing-benefit-marker">
-                  <p>Consulte <Mark type="underline" color="#14856c">sessões recentes e retornos</Mark> no perfil de cada aluno.</p>
-                </MarkerText>
-              </article>
-              <article className="landing-benefit">
-                <span className="landing-benefit-icon"><Dumbbell aria-hidden="true" /></span>
-                <h3>Treinos com o seu método</h3>
-                <MarkerText className="landing-benefit-marker">
-                  <p>Organize atividades e ajuste séries, repetições ou rounds <Mark type="highlight" color="#00d9a0">para cada modalidade.</Mark></p>
-                </MarkerText>
-              </article>
-              <article className="landing-benefit">
-                <span className="landing-benefit-icon"><MessageCircle aria-hidden="true" /></span>
-                <h3>O retorno continua</h3>
-                <MarkerText className="landing-benefit-marker">
-                  <p>Veja como o aluno executou e use os comentários para <Mark type="underline" color="#14856c">orientar o próximo treino.</Mark></p>
-                </MarkerText>
-              </article>
+              <BorderGlow className="landing-benefit landing-benefit--history" backgroundColor="#f8fbf8" borderRadius={16} glowRadius={22} edgeSensitivity={28} glowColor="151 66 54" colors={['#85d9ae', '#30b783', '#16734e']}>
+                <article className="landing-benefit-content">
+                  <span className="landing-benefit-icon"><UsersRound aria-hidden="true" /></span>
+                  <h3>A rotina de cada aluno, no mesmo lugar.</h3>
+                  <MarkerText className="landing-benefit-marker">
+                    <p>Retome <Mark type="underline" color="#14856c">programas, sessões e retornos</Mark> sem perder o contexto entre um treino e outro.</p>
+                  </MarkerText>
+                </article>
+              </BorderGlow>
+              <BorderGlow className="landing-benefit landing-benefit--programs" backgroundColor="#d8eddf" borderRadius={16} glowRadius={22} edgeSensitivity={28} glowColor="151 66 54" colors={['#85d9ae', '#30b783', '#16734e']}>
+                <article className="landing-benefit-content">
+                  <span className="landing-benefit-icon"><Dumbbell aria-hidden="true" /></span>
+                  <h3>Seu método em cada programa.</h3>
+                  <MarkerText className="landing-benefit-marker">
+                    <p>Organize atividades, séries, repetições e rounds <Mark type="underline" color="#14856c">conforme sua modalidade.</Mark></p>
+                  </MarkerText>
+                </article>
+              </BorderGlow>
+              <BorderGlow className="landing-benefit landing-benefit--feedback" backgroundColor="#153c30" borderRadius={16} glowRadius={22} edgeSensitivity={28} glowColor="151 66 54" colors={['#85d9ae', '#30b783', '#16734e']}>
+                <article className="landing-benefit-content">
+                  <span className="landing-benefit-icon"><MessageCircle aria-hidden="true" /></span>
+                  <h3>Saiba como seguir depois da sessão.</h3>
+                  <MarkerText className="landing-benefit-marker">
+                    <p>Consulte a execução e os comentários para preparar <Mark type="underline" color="#62dfad">o próximo ajuste com contexto.</Mark></p>
+                  </MarkerText>
+                </article>
+              </BorderGlow>
             </AnimatedContent>
           </div>
         </section>
@@ -169,20 +175,20 @@ function LandingPage() {
         <section className="landing-how" id="como-funciona" aria-labelledby="landing-how-title">
           <div className="landing-container landing-how-grid">
             <div className="landing-how-copy">
-              <h2 id="landing-how-title">Da primeira conexão ao próximo ajuste.</h2>
-              <p>O profissional organiza e orienta. O aluno executa, registra e devolve informações para o acompanhamento continuar.</p>
+              <h2 id="landing-how-title">Do primeiro convite ao próximo ajuste.</h2>
+              <p>Conecte as contas, envie o programa e consulte os registros de cada sessão para orientar a continuidade do treino.</p>
               <ol className="landing-how-steps">
                 <li>
                   <span className="landing-step-index">01</span>
-                  <div><h3>Crie o vínculo</h3><p>O profissional gera um convite; o aluno informa o código para conectar as contas.</p></div>
+                  <div><h3>Conecte as contas</h3><p>Gere um código de convite e compartilhe com o aluno.</p></div>
                 </li>
                 <li>
                   <span className="landing-step-index">02</span>
-                  <div><h3>Envie o programa</h3><p>O profissional prepara o treino e o disponibiliza para aquele aluno.</p></div>
+                  <div><h3>Prepare o programa</h3><p>Monte atividades, séries, repetições ou rounds para cada aluno.</p></div>
                 </li>
                 <li>
                   <span className="landing-step-index">03</span>
-                  <div><h3>Acompanhe a execução</h3><p>O aluno registra séries, rounds e comentários; os dados ficam disponíveis para o profissional.</p></div>
+                  <div><h3>Acompanhe a sessão</h3><p>Consulte a execução e os comentários registrados para orientar o próximo ajuste.</p></div>
                 </li>
               </ol>
               <div className="landing-how-actions">
@@ -203,10 +209,10 @@ function LandingPage() {
               </div>
               <div className="landing-invite-copy">
                 <ClipboardCheck aria-hidden="true" />
-                <div><h3>Uma conexão simples.</h3><p>O aluno usa o código enviado pelo profissional.</p></div>
+                <div><h3>Conecte cada aluno à DESHI.</h3><p>Compartilhe o código para vincular a conta do aluno à sua.</p></div>
               </div>
               <div className="landing-code-field">
-                <span className="landing-code-label">Código de convite · exemplo</span>
+                <span className="landing-code-label">Código de convite · demonstração</span>
                 <CodeSlots
                   alphanumeric
                   length={8}
@@ -224,13 +230,13 @@ function LandingPage() {
                   className="landing-code-slots"
                 />
                 <p className={`landing-code-status${demoCode.length === 8 ? ' is-ready' : ''}`} aria-live="polite">
-                  <i /> {demoCode.length === 8 ? 'Exemplo preenchido automaticamente' : 'Preparando convite de demonstração'}
+                  <i /> {demoCode.length === 8 ? 'Código de demonstração preenchido' : 'Preparando código de demonstração'}
                 </p>
               </div>
               <div className="landing-invite-return">
-                <span><Activity aria-hidden="true" /> Treino executado</span>
+                <span><Activity aria-hidden="true" /> Sessão registrada</span>
                 <ArrowRight aria-hidden="true" />
-                <span><ClipboardCheck aria-hidden="true" /> Dados para acompanhar</span>
+                <span><ClipboardCheck aria-hidden="true" /> Próximo ajuste</span>
               </div>
             </aside>
           </div>
@@ -240,7 +246,7 @@ function LandingPage() {
       <footer className="landing-footer">
         <div className="landing-container landing-footer-content">
           <Link to="/" aria-label="Deshi, página inicial"><BrandLogo className="landing-footer-logo" variant="dark" /></Link>
-          <span>Organização para quem vive o treino.</span>
+          <span>Organize programas. Acompanhe cada aluno.</span>
           <div><Link to="/login">Entrar</Link><span>© {currentYear} DESHI</span></div>
         </div>
       </footer>
