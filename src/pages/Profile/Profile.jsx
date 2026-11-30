@@ -474,9 +474,9 @@ function ProfilePage() {
                       </div>
                       <table className="profile-body-metrics-table">
                         <tbody>
-                          <tr><th scope="row">Peso atual</th><td>{(bodyMetrics?.weightKg ?? 0).toLocaleString('pt-BR', { maximumFractionDigits: 2 })} kg</td></tr>
-                          <tr><th scope="row">Altura</th><td>{(bodyMetrics?.heightCm ?? 0).toLocaleString('pt-BR', { maximumFractionDigits: 1 })} cm</td></tr>
-                          <tr><th scope="row">IMC</th><td><strong>{(bodyMetrics?.bmi ?? 0).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</strong> kg/m²</td></tr>
+                          <tr><th scope="row">Peso atual</th><td>{bodyMetrics ? bodyMetrics.weightKg.toLocaleString('pt-BR', { maximumFractionDigits: 2 }) + ' kg' : '—'}</td></tr>
+                          <tr><th scope="row">Altura</th><td>{bodyMetrics ? bodyMetrics.heightCm.toLocaleString('pt-BR', { maximumFractionDigits: 1 }) + ' cm' : '—'}</td></tr>
+                          <tr><th scope="row">IMC</th><td>{bodyMetrics ? <><strong>{bodyMetrics.bmi.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</strong> kg/m²</> : '—'}</td></tr>
                           {ageInfo && <tr><th scope="row">Faixa etária</th><td>{ageInfo.category} · {ageInfo.age} anos</td></tr>}
                         </tbody>
                       </table>

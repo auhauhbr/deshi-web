@@ -8,6 +8,8 @@ import HelpfulRating from '../../components/kokonutui/helpful-rating.jsx'
 import StudentHeader from '../../components/StudentHeader.jsx'
 import ExerciseMedia from '../../components/ExerciseMedia.jsx'
 import ExecutionUnits from './ExecutionUnits.jsx'
+import SessionReport from '../Reports/SessionReport.jsx'
+import { terminalSession } from '../Reports/reportMetrics.js'
 import { executionSummary, executionUnits, recordedExecution } from './sessionExecution.js'
 import SessionActionSlider from './SessionActionSlider.jsx'
 import {
@@ -24,14 +26,6 @@ import './StartSession.css'
 import './SessionDetails.css'
 
 function WorkoutRating({ sessionId, onSkip }) {
-  const sectionRef = useRef(null)
-
-  useEffect(() => {
-    const section = sectionRef.current
-    section.focus({ preventScroll: true })
-    section.scrollIntoView({ block: 'nearest', behavior: 'instant' })
-  }, [])
-
   function saveRating(rating) {
     const userId = getStoredUser()?.id
     if (!userId) throw new Error('Sessão do aluno indisponível.')
@@ -39,7 +33,7 @@ function WorkoutRating({ sessionId, onSkip }) {
     localStorage.setItem(key, JSON.stringify(rating))
   }
 
-  return <section ref={sectionRef} className="workout-rating" aria-label="Avaliação do treino" tabIndex={-1}>
+  return <section className="workout-rating" aria-label="Avaliação do treino" tabIndex={-1}>
     <HelpfulRating className="workout-rating__panel" onSubmit={saveRating} onSkip={onSkip} />
   </section>
 }
@@ -125,7 +119,6 @@ function SessionDetails({ sessionId, programId }) {
   const [showFinishConfirm, setShowFinishConfirm] = useState(false)
   const [justFinished, setJustFinished] = useState(false)
   const [ratingSessionId, setRatingSessionId] = useState(null)
-  const sessionHeadingRef = useRef(null)
   const [now, setNow] = useState(() => Date.now())
 
   useEffect(() => {
@@ -148,7 +141,7 @@ function SessionDetails({ sessionId, programId }) {
           setSession(foundSession)
           setRequiresSync(false)
           // A reconciliação da sessão depende só do estado persistido; esse nome é complementar.
-          void getStudentPrograms({ skipGlobalLoading: true }).then(programs => {
+          if (!foundSession.professionalName) void getStudentPrograms({ skipGlobalLoading: true }).then(programs => {
             const name = programs.find(program => program.id === foundSession.programId)?.professionalName
             if (isCurrent && name) setProfessionalName(name)
           }).catch(() => {})
@@ -241,6 +234,10 @@ function SessionDetails({ sessionId, programId }) {
       const updatedSession = await update(session.id)
       setSession(updatedSession)
       setShowFinishConfirm(false)
+      if (terminalSession(updatedSession)) {
+        try { setSession(await getSessionState(updatedSession.id)) }
+        catch { setRequiresSync(true) }
+      }
       if (resolvedAction === 'finish' && updatedSession.status === 'COMPLETED') {
         setRatingSessionId(updatedSession.id)
         setJustFinished(true)
@@ -305,6 +302,18 @@ function SessionDetails({ sessionId, programId }) {
     return executeSessionAction(resolvedAction)
   }
 
+  if (!isProgramPreview && terminalSession(session)) return <main className="start-session-page">
+    <StudentHeader />
+    <div className="report-page">
+      {justFinished && <p className="report-box" role="status">Os registros deste treino foram salvos.</p>}
+      {requiresSync && <StudentButton variant="secondary" onClick={reconcileSession}>Atualizar dados do relatório</StudentButton>}
+      {timeActionMessage && <p role="status">{timeActionMessage}</p>}
+      <SessionReport session={session} backTo="/sessions/completed" fallbackProfessional={professionalName} />
+      {ratingSessionId === session.id && <WorkoutRating sessionId={session.id} onSkip={() => setRatingSessionId(null)} />}
+    </div>
+    <AppBottomNav active="completed" />
+  </main>
+
   return (
     <main className="start-session-page">
       <StudentHeader />
@@ -314,7 +323,7 @@ function SessionDetails({ sessionId, programId }) {
           <div className="workout-summary-heading">
             <div>
               <p className="session-eyebrow">{isProgramPreview ? 'VISUALIZAÇÃO DO PROGRAMA' : statusTitle}</p>
-              <h1 ref={sessionHeadingRef} tabIndex={-1}>{programName || 'Seu treino'}</h1>
+              <h1 tabIndex={-1}>{programName || 'Seu treino'}</h1>
             </div>
             {(session.professionalName || professionalName) && <span className="workout-coach-name">com {session.professionalName || professionalName}</span>}
           </div>
@@ -368,21 +377,7 @@ function SessionDetails({ sessionId, programId }) {
             </div>, document.body)
           )}
 
-          {['COMPLETED', 'INTERRUPTED'].includes(session.status) && (
-            <p className={`workout-terminal-note${session.status === 'COMPLETED' && justFinished ? ' is-celebrating' : ''}`} role={justFinished ? 'status' : undefined}>{session.status === 'COMPLETED' ? 'Os registros deste treino foram salvos.' : 'Os registros feitos até a interrupção foram salvos.'}{session.status === 'COMPLETED' && justFinished && <span className="workout-celebration-sparkles" aria-hidden="true">✦　✧　✦</span>}</p>
-          )}
         </section>
-
-        {['COMPLETED', 'INTERRUPTED'].includes(session.status) && session.timing && session.timing.coverage !== 'intervals' &&
-          <p className="session-message">Esta sessão tem dados históricos de tempo parciais.</p>}
-        {session.status === 'COMPLETED' && ratingSessionId === session.id && <WorkoutRating
-          key={session.id}
-          sessionId={session.id}
-          onSkip={() => {
-            setRatingSessionId(null)
-            sessionHeadingRef.current?.focus()
-          }}
-        />}
 
         <section className="session-details-card" aria-label="Dados da sessão">
           <div className="session-activity-heading">

@@ -1,110 +1,59 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import AppBottomNav from '../../components/AppBottomNav.jsx'
-import StudentButton from '../../components/StudentButton.jsx'
 import StudentHeader from '../../components/StudentHeader.jsx'
-import { getApiErrorMessage } from '../../services/authService.js'
-import { getStudentSessions } from '../../services/sessionService.js'
-import { useStudentEntrance } from '../../hooks/useStudentEntrance.js'
+import ReportFilters from '../Reports/ReportFilters.jsx'
+import { amount, duration, formatDate, initialFilters, inModality, modalityLabel, periodParams, sessionMetrics, terminalSession, timeValue } from '../Reports/reportMetrics.js'
+import { useReportHistory } from '../Reports/useReportHistory.js'
+import '../Reports/Reports.css'
 import './StartSession.css'
-import './SessionDetails.css'
 import './CompletedSessions.css'
 
-function formatSessionDate(value) {
-  if (!value) return 'Data não informada'
+export default function CompletedSessions() {
+  const [filters, setFilters] = useState(() => initialFilters())
+  const [visible, setVisible] = useState(20)
+  const params = periodParams(filters.from, filters.to)
+  const history = useReportHistory(undefined, params ?? {}, Boolean(params))
+  const sessions = history.rows.filter(session => terminalSession(session) && inModality(session, filters.modality))
+    .sort((a, b) => timeValue(b.startedAt) - timeValue(a.startedAt))
 
-  const date = new Date(value)
-  if (Number.isNaN(date.getTime())) return 'Data não informada'
-
-  return new Intl.DateTimeFormat('pt-BR', {
-    dateStyle: 'medium',
-    timeStyle: 'short',
-  }).format(date)
-}
-
-function CompletedSessions() {
-  const [sessions, setSessions] = useState([])
-  const [isLoading, setIsLoading] = useState(true)
-  const [message, setMessage] = useState('')
-  const [loadAttempt, setLoadAttempt] = useState(0)
-  const pageRef = useStudentEntrance([isLoading, sessions.length])
-
-  useEffect(() => {
-    let isCurrent = true
-
-    async function loadSessions() {
-      try {
-        const history = await getStudentSessions()
-        const visibleSessions = history
-          .filter((session) => ['COMPLETED', 'INTERRUPTED'].includes(session.status))
-          .sort((first, second) => new Date(second.finishedAt || second.startedAt) - new Date(first.finishedAt || first.startedAt))
-
-        if (isCurrent) setSessions(visibleSessions)
-      } catch (error) {
-        if (isCurrent) setMessage(getApiErrorMessage(error, 'Não foi possível carregar seu histórico de treinos.'))
-      } finally {
-        if (isCurrent) setIsLoading(false)
-      }
-    }
-
-    loadSessions()
-
-    return () => {
-      isCurrent = false
-    }
-  }, [loadAttempt])
-
-  return (
-    <main ref={pageRef} className="start-session-page completed-sessions-page">
-      <StudentHeader />
-
-      <section className="session-details-content">
-        <div className="session-heading">
-          <p className="session-eyebrow">SEU HISTÓRICO</p>
-          <h1>Histórico de treinos</h1>
-        </div>
-
-        {isLoading && <div className="session-details-card" role="status">Carregando seus treinos...</div>}
-        {!isLoading && message && (
-          <div className="session-message-history" role="alert">
-            <p>{message}</p>
-            <StudentButton variant="secondary" onClick={() => { setMessage(''); setIsLoading(true); setLoadAttempt((attempt) => attempt + 1) }}>
-              Tentar novamente
-            </StudentButton>
-          </div>
-        )}
-        {!isLoading && !message && sessions.length === 0 && (
-          <div className="session-details-card completed-sessions-empty">
-            <span aria-hidden="true">✓</span>
-            <h2>Nenhum treino no histórico</h2>
-            <p>As sessões concluídas ou interrompidas aparecerão aqui.</p>
-          </div>
-        )}
-        {!isLoading && !message && sessions.length > 0 && (
+  return <main className="start-session-page completed-sessions-page">
+    <StudentHeader />
+    <div className="report-page">
+      <header className="report-box">
+        <h1>Histórico de treinos</h1>
+        <Link to="/sessions/evolution" className="report-button">Minha evolução</Link>
+      </header>
+      <section className="report-box" aria-label="Filtros do histórico">
+        <ReportFilters filters={filters} onChange={next => { setFilters(next); setVisible(20) }} />
+        {!params && <p role="alert">A data final precisa ser igual ou posterior à inicial.</p>}
+      </section>
+      {history.loading && <p role="status">Carregando histórico…</p>}
+      {history.error && <p role="alert">{history.error} <button className="report-button" type="button" onClick={history.retry}>Tentar novamente</button></p>}
+      {params && !history.loading && !history.error && <>
+        {!sessions.length ? <p className="report-box report-muted">Nenhuma sessão encerrada neste recorte.</p> :
           <ol className="completed-sessions-list">
-            {sessions.map((session) => (
-              <li key={session.id} data-student-enter>
-                <Link to={`/sessions/${session.id}`} className="completed-session-card">
-                  <span className={`completed-session-icon${session.status === 'INTERRUPTED' ? ' is-interrupted' : ''}`} aria-hidden="true">{session.status === 'INTERRUPTED' ? '!' : '✓'}</span>
+            {sessions.slice(0, visible).map(session => {
+              const report = sessionMetrics(session)
+              const total = report.metrics.elapsedMs?.value
+              const count = report.goals.activities
+              return <li key={session.id}>
+                <Link to={'/sessions/' + encodeURIComponent(session.id)} className="completed-session-card">
+                  <span className={`completed-session-icon${report.status.key !== 'complete' ? ' is-interrupted' : ''}`} aria-hidden="true">{report.status.key === 'complete' ? '✓' : '!'}</span>
                   <span className="completed-session-info">
-                    <strong>{session.status === 'INTERRUPTED' ? 'Treino interrompido' :
-                      session.activities?.every(activity => activity.status === 'COMPLETED') ? 'Treino concluído' : 'Treino encerrado com pendências'}</strong>
-                    <small className="completed-session-program">{session.programName || 'Título histórico indisponível'}</small>
-                    <small>Início: {formatSessionDate(session.startedAt)}</small>
-                    {session.finishedAt && <small>Término: {formatSessionDate(session.finishedAt)}</small>}
-                    <small>{session.activities?.length || 0} {session.activities?.length === 1 ? 'atividade' : 'atividades'}</small>
+                    <strong>{session.programName || 'Título histórico indisponível'}</strong>
+                    <small>{report.status.label}{modalityLabel(session.modalityId) ? ' · ' + modalityLabel(session.modalityId) : ''}</small>
+                    <small>{formatDate(session.startedAt)}{amount(total) ? ' · ' + duration(total) : ''}</small>
+                    {count && <small>{count.actual} de {count.target} atividades concluídas</small>}
                   </span>
                   <span className="completed-session-arrow" aria-hidden="true">→</span>
                 </Link>
               </li>
-            ))}
-          </ol>
-        )}
-      </section>
-
-      <AppBottomNav active="completed" />
-    </main>
-  )
+            })}
+          </ol>}
+        {sessions.length > visible && <button className="report-button" type="button" onClick={() => setVisible(value => value + 20)}>Mais sessões</button>}
+      </>}
+    </div>
+    <AppBottomNav active="completed" />
+  </main>
 }
-
-export default CompletedSessions

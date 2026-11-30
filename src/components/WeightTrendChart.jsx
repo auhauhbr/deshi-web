@@ -15,21 +15,22 @@ const PEDIATRIC_MEDIAN_BMI = {
   FEMALE: [15.2, 15.3, 15.4, 15.7, 16.1, 16.6, 17.2, 18.0, 18.8, 19.6, 20.2, 20.7, 21.0, 21.3, 21.4],
 }
 
-export default function WeightTrendChart({ records = [], heightCm, birthDate, gender }) {
+export default function WeightTrendChart({ records = [], heightCm, birthDate, gender, showReference = true }) {
   const [periodId, setPeriodId] = useState('month')
   const period = PERIODS.find((item) => item.id === periodId) ?? PERIODS[1]
-  const end = new Date()
+  const [end] = useState(() => new Date())
   const start = new Date(end)
   start.setDate(start.getDate() - period.days)
   const points = records
     .map((record) => ({ ...record, date: new Date(record.recordedAt) }))
-    .filter((record) => !Number.isNaN(record.date.getTime()) && record.date >= start && record.date <= end)
+    .filter((record) => !Number.isNaN(record.date.getTime()) && record.date >= start && record.date <= end && Number.isFinite(record.weightKg))
+    .sort((first, second) => first.date - second.date)
   const chart = { width: 360, height: 210, left: 22, right: 326, top: 19, bottom: 150 }
   const ageInfo = getAgeInfo(birthDate)
   const pediatricReferenceBmi = ageInfo && ageInfo.age >= 5 && ageInfo.age < 20 && gender
     ? PEDIATRIC_MEDIAN_BMI[gender]?.[ageInfo.age - 5] ?? null
     : null
-  const referenceBmi = ageInfo?.age >= 20 ? REFERENCE_BMI : pediatricReferenceBmi
+  const referenceBmi = showReference ? (ageInfo?.age >= 20 ? REFERENCE_BMI : pediatricReferenceBmi) : null
   const referenceWeightKg = referenceBmi !== null && Number.isFinite(heightCm) && heightCm > 0
     ? referenceBmi * (heightCm / 100) ** 2
     : null
@@ -39,9 +40,11 @@ export default function WeightTrendChart({ records = [], heightCm, birthDate, ge
   const padding = Math.max((maximum - minimum) * 0.2, maximum * 0.025, 0.5)
   const minScale = Math.max(0, minimum - padding)
   const maxScale = maximum + padding
-  const x = (index) => points.length < 2
+  const firstTime = points[0]?.date.getTime()
+  const lastTime = points.at(-1)?.date.getTime()
+  const x = (index) => firstTime === lastTime
     ? chart.left + (chart.right - chart.left) / 2
-    : chart.left + (index / (points.length - 1)) * (chart.right - chart.left)
+    : chart.left + ((points[index].date.getTime() - firstTime) / (lastTime - firstTime)) * (chart.right - chart.left)
   const y = (weight) => chart.bottom - ((weight - minScale) / (maxScale - minScale || 1)) * (chart.bottom - chart.top)
   const line = points.map((point, index) => (index ? 'L ' : 'M ') + x(index) + ' ' + y(point.weightKg)).join(' ')
   const ticks = Array.from({ length: 4 }, (_, index) => maxScale - ((maxScale - minScale) / 3) * index)
@@ -118,6 +121,14 @@ export default function WeightTrendChart({ records = [], heightCm, birthDate, ge
       ) : (
         <p className="profile-weight-chart-empty">Não há pesagens neste período.</p>
       )}
+      {!showReference && points.length > 0 && <details className="report-weight-history">
+        <summary>Pesagens no período ({points.length})</summary>
+        {points.length > 1 && <p>Variação no período {weightFormatter.format(points.at(-1).weightKg - points[0].weightKg)} kg.</p>}
+        <ul className="report-trend-values">{points.map((point, index) => <li key={point.id ?? point.date.toISOString() + '-' + index}>
+          <time dateTime={point.recordedAt}>{point.date.toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' })}</time>
+          <strong>{weightFormatter.format(point.weightKg)} kg</strong>
+        </li>)}</ul>
+      </details>}
       {referenceWeightKg !== null && (
         <>
           <div className="profile-weight-chart-legend">
@@ -131,8 +142,8 @@ export default function WeightTrendChart({ records = [], heightCm, birthDate, ge
             : 'Estimativa baseada na faixa de IMC adulto; não é uma meta clínica individual.'}</p>
         </>
       )}
-      {referenceWeightKg === null && ageInfo && ageInfo.age < 5 && <p className="profile-weight-chart-note">Para menores de 5 anos, a avaliação usa curvas específicas de crescimento infantil; por isso, a referência adulta não é exibida.</p>}
-      {referenceWeightKg === null && (!ageInfo || (ageInfo.age >= 5 && ageInfo.age < 20 && !gender)) && <p className="profile-weight-chart-note">Para exibir uma referência por idade, informe a data de nascimento e o gênero no perfil.</p>}
+      {showReference && referenceWeightKg === null && ageInfo && ageInfo.age < 5 && <p className="profile-weight-chart-note">Para menores de 5 anos, a avaliação usa curvas específicas de crescimento infantil; por isso, a referência adulta não é exibida.</p>}
+      {showReference && referenceWeightKg === null && (!ageInfo || (ageInfo.age >= 5 && ageInfo.age < 20 && !gender)) && <p className="profile-weight-chart-note">Para exibir uma referência por idade, informe a data de nascimento e o gênero no perfil.</p>}
     </div>
   )
 }

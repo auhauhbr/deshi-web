@@ -44,8 +44,8 @@ export async function getStudentSessions({ skipGlobalLoading = false } = {}) {
   return data
 }
 
-export async function getProfessionalSession(sessionId) {
-  const { data } = await api.get(`/sessions/${encodeURIComponent(sessionId)}`)
+export async function getProfessionalSession(sessionId, signal) {
+  const { data } = await api.get(`/sessions/${encodeURIComponent(sessionId)}`, { signal })
   return data
 }
 
