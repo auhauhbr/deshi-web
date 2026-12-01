@@ -3,6 +3,7 @@ import { useLocation, useNavigate, useParams } from 'react-router-dom'
 import { ArrowLeft } from 'lucide-react'
 import StudentButton from '../../components/StudentButton.jsx'
 import ExerciseMedia from '../../components/ExerciseMedia.jsx'
+import { sessionActivityMedia } from '../../utils/catalogMedia.js'
 import ModalityIcon from '../../components/ModalityIcon.jsx'
 import { METRICAS_ATIVIDADE, UNIDADES_ATIVIDADE, validarValoresAtividade } from '../../utils/metricas-atividade.js'
 import { addSessionObservation, endActivityRest, getActivityExecutionFields, pauseActivity, recordSessionUnit, resumeActivity, reviseSessionUnit, startActivity } from '../../services/sessionService.js'
@@ -163,7 +164,7 @@ function SessionActivity({ sessionId, activityId }) {
 
   return <main className="activity-player-page" data-activity-state={activity.status}>
     <div className="activity-player-backdrop">
-      <ExerciseMedia src={activity.midiaUrl} alt={`Demonstração de ${label}`} className="activity-demonstration"
+      <ExerciseMedia src={sessionActivityMedia(activity)} alt={`Demonstração de ${label}`} className="activity-demonstration"
         shouldPlay={preview || live && (running || activity.status === 'PENDING')} interactive={false} loop
         fallback={<div className="activity-player-no-media" role="img" aria-label="Demonstração indisponível">
           <ModalityIcon modalityId={programModality} size={64} aria-hidden="true" />

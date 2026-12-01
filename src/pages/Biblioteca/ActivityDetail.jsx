@@ -3,6 +3,7 @@ import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
 import { ArrowUpRight, Copy, Dumbbell, Layers3, Pencil, Tag } from 'lucide-react'
 import PageAppBar from '../../components/PageAppBar.jsx'
 import ExerciseMedia from '../../components/ExerciseMedia.jsx'
+import { catalogMediaCredits } from '../../utils/catalogMedia.js'
 import { useModalidadesCatalogo } from '../../hooks/useModalidadesCatalogo.js'
 import { listarAtividades } from '../../services/atividades.service.js'
 import './ActivityDetail.css'
@@ -66,13 +67,13 @@ export default function ActivityDetailPage() {
             <div className="activity-detail-media__stage">
               {activity.midiaUrl
                 ? <ExerciseMedia src={activity.midiaUrl} alt={`Demonstração de ${activity.nome}`} className="activity-detail-video" autoPlay loop controls fallback={<div className="activity-detail-no-media"><Dumbbell size={25} aria-hidden="true" /><p>Não foi possível reproduzir esta mídia.</p></div>} />
-                : <div className="activity-detail-no-media"><Dumbbell size={25} aria-hidden="true" /><p>Vídeo não disponível para esta atividade.</p></div>}
+                : <div className="activity-detail-no-media"><Dumbbell size={25} aria-hidden="true" /><p>Demonstração não disponível para esta atividade.</p></div>}
             </div>
             <div className="activity-detail-media__caption">
               <span><span className="activity-detail-media__live" aria-hidden="true" />Demonstração do movimento</span>
-              {activity.origem === 'PADRAO' && /\/media\/catalogo\/(supino-reto|agachamento-livre)\.webm$/.test(activity.midiaUrl ?? '')
-                ? <a href="/media/catalogo/creditos.html" target="_blank" rel="noopener noreferrer">Créditos do vídeo</a>
-                : <span>{activity.midiaUrl ? 'Vídeo de demonstração' : 'Sem mídia cadastrada'}</span>}
+              {catalogMediaCredits(activity)
+                ? <a href="/media/catalogo/creditos.html" target="_blank" rel="noopener noreferrer">Créditos da mídia</a>
+                : <span>{activity.midiaUrl ? 'Mídia da demonstração' : 'Sem mídia cadastrada'}</span>}
             </div>
           </div>
 

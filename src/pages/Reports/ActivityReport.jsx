@@ -1,5 +1,6 @@
 import { useId, useState } from 'react'
 import ExerciseMedia from '../../components/ExerciseMedia.jsx'
+import { sessionActivityMedia } from '../../utils/catalogMedia.js'
 import ModalityIcon from '../../components/ModalityIcon.jsx'
 import { METRICAS_ATIVIDADE, UNIDADES_ATIVIDADE } from '../../utils/metricas-atividade.js'
 import { ActivityTimeline, IndicatorCards, UnitBars } from './ReportCharts.jsx'
@@ -14,7 +15,8 @@ const valueFormat = (key, value) => {
 
 export function ActivityThumbnail({ activity, modalityId, large = false }) {
   const name = activity.nome || 'atividade'
-  return <ExerciseMedia key={activity.midiaUrl} src={activity.midiaUrl} alt={'Demonstração de ' + name}
+  const media = sessionActivityMedia(activity)
+  return <ExerciseMedia key={media} src={media} alt={'Demonstração de ' + name}
     className={large ? 'report-media report-media--large' : 'report-media'} preview={!large} controls={large} interactive={large}
     fallback={<span className={large ? 'report-media report-media--large report-media-fallback' : 'report-media report-media-fallback'}
       role="img" aria-label={'Demonstração indisponível para ' + name}><ModalityIcon modalityId={modalityId} size={large ? 36 : 23} /></span>} />
