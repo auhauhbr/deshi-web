@@ -11,6 +11,7 @@ import VariableProximity from '../../components/VariableProximity.jsx'
 import SlideTextButton from '../../components/kokonutui/slide-text-button.jsx'
 import { MarkerText, Mark } from '../../components/kokonutui/marker-text.jsx'
 import BackgroundPaths from '../../components/kokonutui/background-paths.jsx'
+import ScrollStack, { ScrollStackItem } from '../../components/ScrollStack.jsx'
 import landingCard1 from '../../assets/landing-cards/deshi-img-1.png'
 import landingCard2 from '../../assets/landing-cards/deshi-img-2.png'
 import landingCard3 from '../../assets/landing-cards/deshi-img-3.png'
@@ -70,8 +71,8 @@ function LandingPage() {
 
           <nav className="landing-nav" aria-label="Navegação principal">
             <a href="#profissionais">Profissionais</a>
-            <a href="#como-funciona">Como funciona</a>
             <a href="#alunos">Alunos</a>
+            <a href="#como-funciona">Como funciona</a>
           </nav>
 
           <div className="landing-header-actions">
@@ -178,6 +179,59 @@ function LandingPage() {
           </div>
         </section>
 
+        <section className="landing-student" id="alunos" aria-labelledby="landing-student-title">
+          <Grainient
+            className="landing-student-grainient"
+            colors={['#0d382f', '#103c32', '#164338']}
+            angle={145}
+            speed={0.08}
+            flow={0.14}
+            softness={0.96}
+            silk={0.04}
+            grainAmount={0.012}
+            grainAnimated={false}
+            interactive={false}
+            clickSwirl={false}
+            intro={false}
+            lightMode={false}
+            dpr={1.25}
+          />
+          <div className="landing-container landing-student-content">
+            <header className="landing-student-heading">
+              <p className="landing-student-eyebrow">PARA QUEM TREINA</p>
+              <h2 id="landing-student-title">Seu treino continua com você.</h2>
+              <p>Acompanhe cada etapa: do programa que o profissional preparou ao registro e à retomada das suas sessões.</p>
+            </header>
+
+            <ScrollStack
+              className="landing-student-stack"
+              useWindowScroll
+              itemDistance={500}
+              itemStackDistance={28}
+              stackPosition="14%"
+              itemScale={0.07}
+              baseScale={0.85}
+              dimAmount={0.28}
+              blurAmount={0}
+              smoothScroll
+              snap={false}
+            >
+              <ScrollStackItem itemClassName="landing-student-card landing-student-card--program">
+                <div className="landing-student-card-image"><img src="/assets/landing-cards/students-program.jpg" alt="Aluna consulta o programa de treino no celular enquanto descansa na academia" /></div>
+                <div className="landing-student-card-copy"><span className="landing-student-card-step">PASSO 01 <i /> 03</span><h3>Encontre seu programa</h3><p>Os treinos que seu profissional preparou ficam organizados para você consultar e começar.</p></div>
+              </ScrollStackItem>
+              <ScrollStackItem itemClassName="landing-student-card landing-student-card--session">
+                <div className="landing-student-card-image"><img src="/assets/landing-cards/students-session.jpg" alt="Atleta realiza avanço com halteres durante uma sessão de treino" /></div>
+                <div className="landing-student-card-copy"><span className="landing-student-card-step">PASSO 02 <i /> 03</span><h3>Registre cada sessão</h3><p>Acompanhe as atividades do programa e anote sua execução enquanto treina.</p></div>
+              </ScrollStackItem>
+              <ScrollStackItem itemClassName="landing-student-card landing-student-card--history">
+                <div className="landing-student-card-image"><img src="/assets/landing-cards/students-history.jpg" alt="Profissional e aluna revisam o progresso em um tablet após o treino" /></div>
+                <div className="landing-student-card-copy"><span className="landing-student-card-step">PASSO 03 <i /> 03</span><h3>Retome de onde parou</h3><p>Volte ao histórico das sessões e consulte os retornos do seu profissional para seguir em frente.</p></div>
+              </ScrollStackItem>
+            </ScrollStack>
+          </div>
+        </section>
+
         <section className="landing-how" id="como-funciona" aria-labelledby="landing-how-title">
           <div className="landing-container landing-how-grid">
             <div className="landing-how-copy">
@@ -204,7 +258,6 @@ function LandingPage() {
                   text="Criar minha conta"
                   hoverText="Escolher meu perfil"
                 />
-                <Link id="alunos" className="landing-text-link" to="/login">Acessar como aluno <ArrowRight aria-hidden="true" /></Link>
               </div>
             </div>
 

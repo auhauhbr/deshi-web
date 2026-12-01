@@ -293,12 +293,10 @@
   border: 1px solid #d3e5da;
   border-radius: 1rem;
   box-shadow: 0 12px 28px rgb(16 61 50 / 7%);
-  transition: transform var(--transition-normal), border-color var(--transition-normal), box-shadow var(--transition-normal);
 }
 
 .landing-benefit > .border-glow-inner { height: 100%; min-height: inherit; overflow: visible; border-radius: inherit; }
 .landing-benefit-content { display: flex; min-height: inherit; flex-direction: column; align-items: stretch; gap: 0; padding: clamp(1.1rem, 1.8vw, 1.5rem); }
-.landing-benefit:hover { border-color: #80c9a8; box-shadow: 0 18px 36px rgb(16 61 50 / 12%); }
 
 .landing-benefit-image { display: block; width: 100%; height: 13rem; object-fit: contain; margin: 0 auto .35rem; }
 .landing-benefit h3 { max-width: 19ch; margin: 0; padding: 1rem 0 .85rem; color: #163b30; font-family: var(--font-family-secondary); font-size: clamp(1.45rem, 1.8vw, 1.8rem); font-weight: var(--font-weight-bold); letter-spacing: -.015em; line-height: 1.08; }
@@ -319,9 +317,51 @@
 
 .landing-benefit--programs { border-color: #c0decb; }
 .landing-benefit--feedback { border-color: #153c30; box-shadow: 0 14px 34px rgb(0 0 0 / 13%); }
-.landing-benefit--feedback:hover { border-color: #3f8d69; }
 .landing-benefit--feedback h3 { color: #f3f7f5; }
 .landing-benefit--feedback .landing-benefit-marker { color: #c3d8cd; }
+
+.landing-student {
+  position: relative;
+  isolation: isolate;
+  overflow: clip;
+  padding: clamp(4.5rem, 8vw, 7rem) 0;
+  background: #111d20;
+  color: #f3f7f5;
+}
+
+.landing-student-grainient { position: absolute !important; z-index: -1; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.landing-student-content { position: relative; z-index: 1; }
+.landing-student-heading { max-width: 53rem; margin: 0 auto clamp(2.5rem, 5vw, 4rem); text-align: center; }
+.landing-student-eyebrow { margin: 0 0 .8rem; color: #8ce7c7; font-size: .72rem; font-weight: var(--font-weight-bold); letter-spacing: .13em; }
+.landing-student h2 { margin: 0; color: #f3f7f5; font-family: var(--font-family-secondary); font-size: clamp(2.8rem, 5.5vw, 4.6rem); font-weight: var(--font-weight-bold); letter-spacing: -.035em; line-height: .96; text-wrap: balance; }
+.landing-student-heading > p:last-child { max-width: 39rem; margin: 1rem auto 0; color: rgb(243 247 245 / 77%); font-size: clamp(1rem, 1.25vw, 1.14rem); line-height: 1.7; }
+.landing-student-stack { width: min(100%, 68rem); margin-inline: auto; }
+.landing-student-stack .scroll-stack__inner { padding-inline: 0; }
+.landing-student-stack .scroll-stack-card {
+  position: relative;
+  display: block;
+  height: min(65svh, 36rem);
+  min-height: 28rem;
+  padding: 0;
+  overflow: hidden;
+  border-radius: 1.25rem;
+  background: #10261f;
+  color: #f3f7f5;
+  transform-origin: 50% 0;
+}
+.landing-student-card::before { position: absolute; z-index: 1; inset: 0; content: ""; background: linear-gradient(90deg, rgb(5 19 15 / 94%) 0%, rgb(5 19 15 / 82%) 34%, rgb(5 19 15 / 25%) 70%, rgb(5 19 15 / 4%) 100%), linear-gradient(0deg, rgb(5 19 15 / 28%), transparent 48%); pointer-events: none; }
+.landing-student-stack .scroll-stack-card__shade { z-index: 3; }
+.landing-student-card-copy { position: absolute; z-index: 2; inset: 0 auto 0 0; display: flex; width: min(58%, 44rem); min-width: 0; flex-direction: column; align-items: flex-start; justify-content: center; padding: clamp(2rem, 5vw, 5rem); color: #fff; }
+.landing-student-card-step { display: inline-flex; align-items: center; gap: .65rem; color: #9ce9c8; font-size: .68rem; font-weight: var(--font-weight-bold); letter-spacing: .13em; }
+.landing-student-card-step i { width: .35rem; height: .35rem; border-radius: 50%; background: #21b980; }
+.landing-student-card h3 { max-width: 10ch; margin: 1.2rem 0 .9rem; color: #fff; font-family: var(--font-family-secondary); font-size: clamp(2.5rem, 5.2vw, 4.8rem); font-weight: var(--font-weight-bold); letter-spacing: -.035em; line-height: .93; text-wrap: balance; }
+.landing-student-card-copy > p { max-width: 34ch; margin: 0; color: rgb(255 255 255 / 82%); font-size: clamp(.92rem, 1.25vw, 1.08rem); line-height: 1.65; }
+.landing-student-card-image { position: absolute; z-index: 0; inset: 0; overflow: hidden; background: #10261f; }
+.landing-student-card-image img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: center 42%; transition: transform 700ms cubic-bezier(.2, .75, .2, 1); }
+.landing-student-card--program .landing-student-card-image img { object-position: 72% 45%; }
+.landing-student-card--session .landing-student-card-image img { object-position: 72% 45%; }
+.landing-student-card--history .landing-student-card-image img { object-position: 74% 42%; }
+.landing-student-card:hover .landing-student-card-image img { transform: scale(1.025); }
 
 .landing-how { padding: clamp(4.5rem, 9vw, 8rem) 0; background: #10261f; }
 .landing-how-grid { display: grid; align-items: center; gap: clamp(2.5rem, 5vw, 5rem); }
@@ -444,13 +484,21 @@
 }
 
 @media (max-width: 759px) {
-  .landing-hero { min-height: auto; padding: 3.25rem 0 3.5rem; }
+  .landing-hero { min-height: calc(100svh - 4.5rem); padding: 3.25rem 0 3.5rem; }
   .landing-hero-grid { gap: 2.25rem; }
   .landing-drift-wall { display: none; }
   .landing-hero h1 { max-width: 12ch; font-size: clamp(3rem, 12vw, 4.5rem); }
-  .landing-drift-wall { height: 27rem; }
   .landing-practice { padding-block: 4.5rem; }
   .landing-how { padding-block: 4.5rem; }
+  .landing-student { padding-block: 4.5rem; }
+  .landing-student-stack .scroll-stack-card { height: min(72svh, 40rem); min-height: 32rem; }
+  .landing-student-card::before { background: linear-gradient(0deg, rgb(5 19 15 / 92%) 0%, rgb(5 19 15 / 76%) 44%, rgb(5 19 15 / 12%) 100%); }
+  .landing-student-card-copy { inset: auto 0 0; width: 100%; padding: clamp(1.4rem, 7vw, 2.4rem); }
+  .landing-student-card--program .landing-student-card-image img { object-position: 78% 45%; }
+  .landing-student-card--session .landing-student-card-image img { object-position: 78% 45%; }
+  .landing-student-card--history .landing-student-card-image img { object-position: 78% 42%; }
+  .landing-student-card h3 { max-width: 12ch; margin: .9rem 0 .65rem; font-size: clamp(2.2rem, 9vw, 3.4rem); }
+  .landing-student-card-copy > p { max-width: 38ch; font-size: .88rem; }
   .landing-invite-demo { justify-self: stretch; max-width: none; }
 }
 
@@ -465,9 +513,9 @@
   .landing-hero-description { margin-top: 1.1rem; font-size: .96rem; }
   .landing-hero-actions { align-items: flex-start; flex-direction: column; gap: .5rem; margin-top: 1.4rem; }
   .landing-hero-actions .landing-kokonut-cta { width: 100%; }
-  .landing-drift-wall { height: 24rem; }
   .landing-section-intro h2,
   .landing-how h2 { font-size: clamp(2.4rem, 10.5vw, 3.3rem); }
+  .landing-student h2 { font-size: clamp(2.5rem, 10.5vw, 3.4rem); }
   .landing-benefit { min-height: 0; }
   .landing-benefit-content { min-height: 0; padding: 1rem; }
   .landing-benefit-image { height: 12rem; }
@@ -495,4 +543,6 @@
     animation-iteration-count: 1 !important;
     transition-duration: .01ms !important;
   }
+  .landing-student-stack .scroll-stack-card { transform: none !important; filter: none !important; }
+  .landing-student-stack .scroll-stack-card__shade { opacity: 0 !important; }
 }
