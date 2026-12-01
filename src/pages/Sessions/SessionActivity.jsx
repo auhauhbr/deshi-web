@@ -86,7 +86,7 @@ function SessionActivity({ sessionId, activityId }) {
   const followingUnit = plan.round ? 'o próximo round' : 'a próxima série'
   const label = activity.nome || 'Atividade'
   const actions = {
-    PENDING: { label: 'Iniciar atividade', hint: 'Toque para iniciar', run: startActivity },
+    PENDING: { label: 'Iniciar atividade', hint: 'Toque em qualquer lugar para iniciar', run: startActivity },
     IN_PROGRESS: { label: 'Pausar atividade', hint: 'Toque para pausar', run: pauseActivity },
     PAUSED: { label: 'Retomar atividade', hint: 'Toque para retomar', run: resumeActivity },
     RESTING: {
@@ -161,7 +161,7 @@ function SessionActivity({ sessionId, activityId }) {
   const programModality = session.modalityId ?? state?.program?.modalidadeId
   const showGesture = !preview && !sessionEnded && action && !correctionActive && !paused
 
-  return <main className="activity-player-page">
+  return <main className="activity-player-page" data-activity-state={activity.status}>
     <div className="activity-player-backdrop">
       <ExerciseMedia src={activity.midiaUrl} alt={`Demonstração de ${label}`} className="activity-demonstration"
         shouldPlay={preview || live && (running || activity.status === 'PENDING')} interactive={false} loop
@@ -173,9 +173,12 @@ function SessionActivity({ sessionId, activityId }) {
       <button type="button" className="activity-player-back" onClick={back} aria-label="Voltar à sessão"><ArrowLeft /></button>
       <span>Atividade {activity.order} de {session.activities.length}</span>
     </header>
+    {showGesture && <SessionGesture label={action.label} hint={action.hint}
+      holdHint={running ? `Segure para concluir ${unitArticle} ${unitName}` : undefined}
+      disabled={!accessible || Boolean(fieldToEdit)} busy={busy} onTap={tap} onHold={running ? confirmUnit : undefined} />}
 
     <section className="activity-player-main" aria-labelledby="activity-player-name">
-      <div className="activity-player-stage" data-gesture={Boolean(showGesture)} data-hold={Boolean(showGesture && running)}>
+      <div className="activity-player-stage">
         <div className="activity-player-title">
           <p className="activity-player-status" role="status">{statusLabel}</p>
           <h1 id="activity-player-name">{label}</h1>
@@ -186,9 +189,6 @@ function SessionActivity({ sessionId, activityId }) {
             Meta {clock(restTarget * 1000)} · realizado {clock(restMs)}</small>}
           {plan.counted && <small>{resting ? 'A seguir · ' : ''}{unitOrdinal} de {plan.count}</small>}
         </div>}
-        {showGesture && <SessionGesture label={action.label} hint={action.hint}
-          holdHint={running ? `Segure para concluir ${unitArticle} ${unitName}` : undefined}
-          disabled={!accessible || Boolean(fieldToEdit)} busy={busy} onTap={tap} onHold={running ? confirmUnit : undefined} />}
       </div>
 
       <div className="activity-player-panel">

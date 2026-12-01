@@ -1,6 +1,6 @@
 .activity-player-page {
   --player-background: #101f1a;
-  --player-panel: rgb(15 32 26 / 78%);
+  --player-panel: rgb(15 26 22 / 48%);
   --player-ink: #f6f9f7;
   --player-muted: #d5e5dc;
   --player-line: rgb(229 253 238 / 38%);
@@ -10,6 +10,7 @@
   position: relative;
   isolation: isolate;
   min-height: 100svh;
+  min-height: 100dvh;
   padding: max(.5rem, env(safe-area-inset-top))
     max(.75rem, env(safe-area-inset-right))
     max(.75rem, env(safe-area-inset-bottom))
@@ -19,32 +20,28 @@
 }
 
 .activity-player-backdrop {
-  display: grid;
-  grid-template-rows: minmax(0, 9fr) minmax(0, 1fr);
-  place-items: center;
-  position: fixed;
+  position: absolute;
   z-index: -1;
   inset: 0;
+  overflow: hidden;
   background: radial-gradient(ellipse at 50% 42%, #2b5645, var(--player-background) 75%);
   pointer-events: none;
 }
 
-/* Keep the full movement visible. The scrim supplies contrast at the edges. */
 .activity-demonstration {
   display: block;
-  max-width: 100%;
-  max-height: 100%;
-  object-fit: contain;
-  mask-image: linear-gradient(transparent, #000 9%, #000 88%, transparent);
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center;
 }
 
 .activity-player-backdrop::after {
   position: absolute;
   inset: 0;
   background: linear-gradient(180deg,
-    rgb(5 19 14 / 94%), rgb(5 19 14 / 69%) 19%,
-    transparent 39%, transparent 54%,
-    rgb(5 19 14 / 72%) 77%, rgb(5 19 14 / 96%));
+    rgb(8 14 12 / 40%), transparent 19%, transparent 43%,
+    rgb(8 14 12 / 42%) 59%, rgb(8 14 12 / 68%) 81%, rgb(8 14 12 / 82%));
   content: '';
 }
 
@@ -57,8 +54,20 @@
 }
 
 .activity-player-no-media svg { opacity: .72; }
+.activity-player-page[data-activity-state="PENDING"] .activity-player-no-media { inset-block-start: 23%; }
+
+/* Só os controles interceptam o toque sobre a superfície de gestos. */
 .activity-player-header,
-.activity-player-main { width: min(100%, 42rem); margin-inline: auto; }
+.activity-player-main {
+  width: min(100%, 42rem);
+  margin-inline: auto;
+  position: relative;
+  z-index: 1;
+  pointer-events: none;
+}
+.activity-player-header button,
+.activity-player-main :is(button, summary, textarea, dialog) { pointer-events: auto; }
+
 .activity-player-header {
   display: flex;
   align-items: center;
@@ -84,19 +93,12 @@
 .activity-player-back svg { width: 1.2rem; }
 .activity-player-page :focus-visible { outline: 2px solid var(--player-accent); outline-offset: 2px; }
 
-.activity-player-main { flex: 1; display: flex; flex-direction: column; gap: .4rem; }
+.activity-player-main { flex: 1; display: flex; flex-direction: column; justify-content: end; gap: .4rem; }
 .activity-player-stage {
-  position: relative;
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
-  gap: .75rem;
-  min-height: clamp(13rem, 45svh, 28rem);
-  padding-block: .55rem .2rem;
+  display: grid;
+  gap: .4rem;
+  margin-top: 5rem;
 }
-.activity-player-stage[data-gesture="true"] { padding-bottom: 3.15rem; }
-.activity-player-stage[data-hold="true"] { padding-bottom: 3.65rem; }
 .activity-player-stage h1 {
   margin: .18rem 0 0;
   font-size: clamp(1.35rem, 5.2vw, 2.2rem);
@@ -113,16 +115,13 @@
   font-weight: 700;
 }
 .activity-player-loading { display: grid; align-content: start; gap: 1rem; }
-.activity-player-clock { display: grid; justify-items: center; gap: .15rem; text-align: center; }
+.activity-player-clock { display: grid; justify-items: start; gap: .15rem; }
 .activity-player-clock strong {
   font-variant-numeric: tabular-nums;
   font-size: clamp(2.25rem, 11vw, 4rem);
   line-height: .95;
 }
 .activity-player-clock small {
-  padding-inline: .35rem;
-  border-radius: .2rem;
-  background: var(--player-panel);
   color: var(--player-muted);
   font-size: .75rem;
   font-weight: 600;
@@ -148,6 +147,7 @@
   min-height: 48px;
   padding: .35rem .5rem;
   font: inherit;
+  line-height: 1.25;
   text-align: start;
   overflow-wrap: anywhere;
 }
@@ -169,14 +169,11 @@ button.activity-metric-card:not(:disabled) { cursor: pointer; }
 
 .activity-gesture {
   position: absolute;
+  z-index: 0;
   inset: 0;
-  display: grid;
-  align-items: end;
-  justify-items: center;
   width: 100%;
-  padding: 0 .2rem;
+  padding: 0;
   border: 0;
-  border-radius: .4rem;
   color: inherit;
   background: transparent;
   font: inherit;
@@ -187,22 +184,44 @@ button.activity-metric-card:not(:disabled) { cursor: pointer; }
 .activity-gesture:focus-visible { outline-offset: -2px; }
 .activity-gesture:disabled { cursor: default; }
 .activity-gesture-hint {
-  position: relative;
+  position: absolute;
+  inset: calc(max(.5rem, env(safe-area-inset-top)) + 3rem) max(.75rem, env(safe-area-inset-right)) auto auto;
   display: grid;
-  justify-items: center;
-  align-content: center;
-  overflow: hidden;
-  min-height: 44px;
-  padding: .23rem .65rem;
-  border: 1px solid var(--player-line);
-  border-radius: .4rem;
-  background: var(--player-panel);
-  backdrop-filter: blur(5px);
+  justify-items: end;
+  gap: .15rem;
+  padding-bottom: .28rem;
   font-size: .78rem;
   line-height: 1.15;
+  text-shadow: 0 1px 3px #000, 0 1px 8px #000;
 }
 .activity-gesture small { color: var(--player-muted); font-size: .73rem; }
-.activity-gesture[data-ready="true"] .activity-gesture-hint { border-color: var(--player-accent); }
+.activity-gesture[data-ready="true"] .activity-gesture-hint { color: var(--player-accent); }
+.activity-player-page[data-activity-state="PENDING"] .activity-gesture-hint {
+  inset: 45% auto auto 50%;
+  transform: translate(-50%, -50%);
+  justify-items: center;
+  gap: .4rem;
+  text-align: center;
+  white-space: nowrap;
+}
+.activity-player-page[data-activity-state="PENDING"] .activity-gesture-hint::before,
+.activity-player-page[data-activity-state="PENDING"] .activity-gesture-hint::after {
+  grid-area: 1 / 1;
+  place-self: center;
+  content: '';
+}
+.activity-player-page[data-activity-state="PENDING"] .activity-gesture-hint::before {
+  width: 3.6rem;
+  height: 3.6rem;
+  border: 1px solid rgb(255 255 255 / 65%);
+  border-radius: 50%;
+  background: rgb(0 0 0 / 28%);
+}
+.activity-player-page[data-activity-state="PENDING"] .activity-gesture-hint::after {
+  margin-inline-start: .2rem;
+  border-block: .58rem solid transparent;
+  border-inline-start: .92rem solid currentColor;
+}
 .activity-hold-progress { position: absolute; inset: auto auto 0 0; width: 0; height: 3px; background: var(--player-accent); }
 .activity-gesture[data-holding="true"] .activity-hold-progress { animation: mark-hold 600ms linear forwards; }
 @keyframes mark-hold { to { width: 100%; } }
