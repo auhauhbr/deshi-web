@@ -20,6 +20,8 @@ const columnFactor = (index, variance) => {
   return 1 + variance * pseudo;
 };
 
+const cssLength = value => (typeof value === 'number' ? `${value}px` : value);
+
 const DriftWall = ({
   items = DEFAULT_ITEMS,
   columns = 5,
@@ -30,6 +32,7 @@ const DriftWall = ({
   tilt = 16,
   turn = -14,
   roll = 0,
+  planeScale = 1.18,
   perspective = 1200,
   depth = 120,
   speed = 42,
@@ -38,7 +41,6 @@ const DriftWall = ({
   parallax = 0.6,
   pauseOnHover = false,
   lift = 64,
-  fade = 0.6,
   dim = 0.55,
   grayscale = false,
   overlayColor = '#060010',
@@ -113,11 +115,11 @@ const DriftWall = ({
       const plane = planeRef.current;
       if (!plane) return;
       plane.style.transform =
-        `translate(-50%, -50%) scale(1.18) ` +
+        `translate(-50%, -50%) scale(${planeScale}) ` +
         `rotateX(${tilt + py}deg) rotateY(${turn + px}deg) rotateZ(${roll}deg) ` +
         `translateZ(${-depth}px)`;
     },
-    [tilt, turn, roll, depth]
+    [tilt, turn, roll, depth, planeScale]
   );
 
   useEffect(() => {
@@ -211,8 +213,8 @@ const DriftWall = ({
 
   const cssVars = useMemo(
     () => ({
-      '--dw-tile-w': `${tileWidth}px`,
-      '--dw-tile-h': `${tileHeight}px`,
+      '--dw-tile-w': cssLength(tileWidth),
+      '--dw-tile-h': cssLength(tileHeight),
       '--dw-gap': `${gap}px`,
       '--dw-radius': `${radius}px`,
       '--dw-perspective': `${perspective}px`,
@@ -220,10 +222,9 @@ const DriftWall = ({
       '--dw-dim': dim,
       '--dw-gray': grayscale ? 1 : 0,
       '--dw-overlay': overlayColor,
-      '--dw-edge': `${Math.max(0, (1 - fade) * 100)}%`,
       ...style
     }),
-    [tileWidth, tileHeight, gap, radius, perspective, lift, dim, grayscale, overlayColor, fade, style]
+    [tileWidth, tileHeight, gap, radius, perspective, lift, dim, grayscale, overlayColor, style]
   );
 
   const renderTile = (item, id, colIndex) => {
