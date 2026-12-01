@@ -45,3 +45,9 @@ export function getApiErrorMessage(error, fallbackMessage) {
     ? error.response.data
     : error.response.data?.message || error.response.data?.mensagem || fallbackMessage
 }
+
+export function getOperationErrorMessage(error, fallbackMessage) {
+  const status = error.response?.status
+  // Older API deployments can include database diagnostics in 5xx responses.
+  return status >= 400 && status < 500 ? getApiErrorMessage(error, fallbackMessage) : fallbackMessage
+}

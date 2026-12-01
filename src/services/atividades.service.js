@@ -1,8 +1,8 @@
 import { api } from './api.js'
-import { getApiErrorMessage } from './authService.js'
+import { getApiErrorMessage, getOperationErrorMessage } from './authService.js'
 
-function requestError(error, fallback) {
-  const failure = new Error(getApiErrorMessage(error, fallback))
+function requestError(error, fallback, messageFromError = getApiErrorMessage) {
+  const failure = new Error(messageFromError(error, fallback))
   failure.status = error.response?.status
   throw failure
 }
@@ -58,7 +58,7 @@ export async function atualizarAtividade(id, dados, signal) {
     const { data } = await api.put(`/atividades/${encodeURIComponent(id)}`, buildActivityBody(dados), { signal })
     return data
   } catch (error) {
-    requestError(error, 'Não foi possível atualizar a atividade.')
+    requestError(error, 'Não foi possível atualizar a atividade. Tente novamente.', getOperationErrorMessage)
   }
 }
 
