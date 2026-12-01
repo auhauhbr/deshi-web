@@ -1,10 +1,13 @@
-import { useEffect, useState } from 'react'
-import { Activity, ArrowRight, ClipboardCheck } from 'lucide-react'
+import { useRef } from 'react'
+import { ArrowRight } from 'lucide-react'
 import { Link } from 'react-router-dom'
+import { gsap } from 'gsap'
+import { useGSAP } from '@gsap/react'
+import { ScrollTrigger } from 'gsap/ScrollTrigger'
+import { MotionPathPlugin } from 'gsap/MotionPathPlugin'
 import BrandLogo from '../../components/BrandLogo.jsx'
 import AnimatedContent from '../../components/AnimatedContent.jsx'
 import BorderGlow from '../../components/BorderGlow.jsx'
-import CodeSlots from '../../components/CodeSlots.jsx'
 import DriftWall from '../../components/DriftWall.jsx'
 import Grainient from '../../components/Grainient.jsx'
 import VariableProximity from '../../components/VariableProximity.jsx'
@@ -20,8 +23,9 @@ import landingCard5 from '../../assets/landing-cards/deshi-img-5.png'
 import landingCard6 from '../../assets/landing-cards/deshi-img-6.png'
 import './Landing.css'
 
+gsap.registerPlugin(useGSAP, ScrollTrigger, MotionPathPlugin)
+
 const currentYear = new Date().getFullYear()
-const DEMO_INVITE_CODE = '3JXN38MX'
 const GRAINIENT_COLORS = ['#111d20', '#0c493d', '#31d883']
 const DRIFT_ITEMS = [
   { title: 'Força', category: 'Musculação', image: landingCard2, accent: '#00d9a0' },
@@ -33,12 +37,47 @@ const DRIFT_ITEMS = [
 ]
 
 function LandingPage() {
-  const [demoCode, setDemoCode] = useState('')
+  const journeyRef = useRef(null)
 
-  useEffect(() => {
-    const timer = window.setTimeout(() => setDemoCode(DEMO_INVITE_CODE), 700)
-    return () => window.clearTimeout(timer)
-  }, [])
+  useGSAP(() => {
+    const motion = gsap.matchMedia()
+    motion.add({
+      desktop: '(min-width: 760px) and (prefers-reduced-motion: no-preference)',
+      mobile: '(max-width: 759px) and (prefers-reduced-motion: no-preference)'
+    }, (context) => {
+      const isMobile = context.conditions.mobile
+      const path = journeyRef.current?.querySelector(isMobile ? '.landing-journey-route--mobile .landing-journey-track' : '.landing-journey-route--desktop .landing-journey-track')
+      const walker = journeyRef.current?.querySelector('.landing-journey-walker')
+      const progress = journeyRef.current?.querySelector(isMobile ? '.landing-journey-progress--mobile' : '.landing-journey-progress--desktop')
+      if (!path || !walker || !progress) return
+
+      const pathLength = path.getTotalLength()
+      gsap.set(progress, { strokeDasharray: pathLength, strokeDashoffset: pathLength })
+      gsap.set(walker, { motionPath: { path, align: path, alignOrigin: [0.5, 0.5], start: 0, end: 0 } })
+      gsap.to(walker, {
+        motionPath: { path, align: path, alignOrigin: [0.5, 0.5], start: 0, end: 1 },
+        ease: 'none',
+        scrollTrigger: {
+          trigger: journeyRef.current,
+          start: 'top 72%',
+          end: 'bottom 55%',
+          scrub: 0.6
+        }
+      })
+      gsap.to(progress, {
+        strokeDashoffset: 0,
+        ease: 'none',
+        scrollTrigger: {
+          trigger: journeyRef.current,
+          start: 'top 72%',
+          end: 'bottom 55%',
+          scrub: 0.6
+        }
+      })
+    })
+
+    return () => motion.revert()
+  }, { scope: journeyRef })
 
   return (
     <div className="landing-page">
@@ -233,71 +272,54 @@ function LandingPage() {
         </section>
 
         <section className="landing-how" id="como-funciona" aria-labelledby="landing-how-title">
-          <div className="landing-container landing-how-grid">
-            <div className="landing-how-copy">
-              <h2 id="landing-how-title">Do primeiro convite ao próximo ajuste.</h2>
-              <p>Conecte as contas, envie o programa e consulte os registros de cada sessão para orientar a continuidade do treino.</p>
-              <ol className="landing-how-steps">
-                <li>
-                  <span className="landing-step-index">01</span>
-                  <div><h3>Conecte as contas</h3><p>Gere um código de convite e compartilhe com o aluno.</p></div>
-                </li>
-                <li>
-                  <span className="landing-step-index">02</span>
-                  <div><h3>Prepare o programa</h3><p>Monte atividades, séries, repetições ou rounds para cada aluno.</p></div>
-                </li>
-                <li>
-                  <span className="landing-step-index">03</span>
-                  <div><h3>Acompanhe a sessão</h3><p>Consulte a execução e os comentários registrados para orientar o próximo ajuste.</p></div>
-                </li>
+          <div className="landing-container landing-how-content">
+            <header className="landing-how-heading">
+              <span className="landing-how-eyebrow">Como funciona</span>
+              <h2 id="landing-how-title">Do plano à próxima sessão.</h2>
+              <p>Três passos conectam o trabalho do profissional à evolução de cada aluno.</p>
+            </header>
+
+            <div className="landing-journey" ref={journeyRef}>
+              <svg className="landing-journey-route landing-journey-route--desktop" viewBox="0 0 1000 180" preserveAspectRatio="xMidYMid meet" aria-hidden="true">
+                <path className="landing-journey-track" d="M 166 112 C 255 112 300 48 500 48 S 745 112 834 112" />
+                <path className="landing-journey-progress landing-journey-progress--desktop" d="M 166 112 C 255 112 300 48 500 48 S 745 112 834 112" />
+                <g className="landing-journey-walker" transform="translate(166 112)">
+                  <circle className="landing-journey-walker-shadow" cx="0" cy="0" r="20" />
+                  <g className="landing-journey-shoe" transform="rotate(-32)">
+                    <path className="landing-journey-shoe-sole" d="M-14 6 Q-13 3 -10 2 L-6 1 L-2 -5 Q0 -8 3 -6 L8 -1 L12 2 Q14 4 14 8 L13 10 Q12 12 9 12 L-10 12 Q-15 11 -14 6 Z" />
+                    <path className="landing-journey-shoe-upper" d="M-10 3 L-6 2 L-2 -4 Q0 -6 2 -4 L7 1 L10 3 L10 7 L-11 7 Q-12 5 -10 3 Z" />
+                    <path className="landing-journey-shoe-detail" d="M-4 1 L0 3 M-6 3 L-1 5 M0 -2 L4 1 M-10 8 L9 8" />
+                  </g>
+                </g>
+                <circle className="landing-journey-stop" cx="166" cy="112" r="6" />
+                <circle className="landing-journey-stop" cx="500" cy="48" r="6" />
+                <circle className="landing-journey-stop" cx="834" cy="112" r="6" />
+              </svg>
+              <svg className="landing-journey-route landing-journey-route--mobile" viewBox="0 0 100 600" preserveAspectRatio="xMidYMid meet" aria-hidden="true">
+                <path className="landing-journey-track" d="M 35 48 C 70 80 28 120 35 150 S 68 245 35 300 S 10 400 35 450 S 60 520 35 552" />
+                <path className="landing-journey-progress landing-journey-progress--mobile" d="M 35 48 C 70 80 28 120 35 150 S 68 245 35 300 S 10 400 35 450 S 60 520 35 552" />
+                <g className="landing-journey-walker" transform="translate(35 48)">
+                  <circle className="landing-journey-walker-shadow" cx="0" cy="0" r="15" />
+                  <g className="landing-journey-shoe" transform="rotate(-32) scale(.72)">
+                    <path className="landing-journey-shoe-sole" d="M-14 6 Q-13 3 -10 2 L-6 1 L-2 -5 Q0 -8 3 -6 L8 -1 L12 2 Q14 4 14 8 L13 10 Q12 12 9 12 L-10 12 Q-15 11 -14 6 Z" />
+                    <path className="landing-journey-shoe-upper" d="M-10 3 L-6 2 L-2 -4 Q0 -6 2 -4 L7 1 L10 3 L10 7 L-11 7 Q-12 5 -10 3 Z" />
+                    <path className="landing-journey-shoe-detail" d="M-4 1 L0 3 M-6 3 L-1 5 M0 -2 L4 1 M-10 8 L9 8" />
+                  </g>
+                </g>
+                <circle className="landing-journey-stop" cx="35" cy="48" r="5" />
+                <circle className="landing-journey-stop" cx="35" cy="300" r="5" />
+                <circle className="landing-journey-stop" cx="35" cy="552" r="5" />
+              </svg>
+              <ol className="landing-journey-steps" aria-label="Três passos da jornada DESHI">
+                <li><span className="landing-step-index">01</span><span className="landing-step-caption">A conexão</span><h3>Comece em conjunto</h3><p>Profissional e aluno se conectam para manter o acompanhamento no mesmo lugar.</p></li>
+                <li><span className="landing-step-index">02</span><span className="landing-step-caption">O plano</span><h3>Prepare o programa</h3><p>O profissional organiza atividades, séries, repetições ou rounds para cada aluno.</p></li>
+                <li><span className="landing-step-index">03</span><span className="landing-step-caption">A continuidade</span><h3>Registre e avance</h3><p>O aluno registra a sessão; o profissional consulta e orienta o próximo ajuste.</p></li>
               </ol>
-              <div className="landing-how-actions">
-                <SlideTextButton
-                  className="landing-kokonut-cta"
-                  to="/cadastro"
-                  text="Criar minha conta"
-                  hoverText="Escolher meu perfil"
-                />
-              </div>
             </div>
 
-            <aside className="landing-invite-demo" aria-label="Exemplo de código de convite preenchido automaticamente">
-              <div className="landing-invite-topline">
-                <span>Convite DESHI</span>
-                <span className="landing-invite-state"><i /> Vínculo por código</span>
-              </div>
-              <div className="landing-invite-copy">
-                <ClipboardCheck aria-hidden="true" />
-                <div><h3>Conecte cada aluno à DESHI.</h3><p>Compartilhe o código para vincular a conta do aluno à sua.</p></div>
-              </div>
-              <div className="landing-code-field">
-                <span className="landing-code-label">Código de convite · demonstração</span>
-                <CodeSlots
-                  alphanumeric
-                  length={8}
-                  value={demoCode}
-                  onChange={setDemoCode}
-                  ariaLabel="Código de convite fictício preenchido automaticamente"
-                  accentColor="#00d9a0"
-                  inkColor="#103d32"
-                  slotColor="#e7f5ee"
-                  digitColor="#103d32"
-                  slotSize={30}
-                  gap={4}
-                  radius={10}
-                  cascade={90}
-                  className="landing-code-slots"
-                />
-                <p className={`landing-code-status${demoCode.length === 8 ? ' is-ready' : ''}`} aria-live="polite">
-                  <i /> {demoCode.length === 8 ? 'Código de demonstração preenchido' : 'Preparando código de demonstração'}
-                </p>
-              </div>
-              <div className="landing-invite-return">
-                <span><Activity aria-hidden="true" /> Sessão registrada</span>
-                <ArrowRight aria-hidden="true" />
-                <span><ClipboardCheck aria-hidden="true" /> Próximo ajuste</span>
-              </div>
-            </aside>
+            <div className="landing-how-actions">
+              <SlideTextButton className="landing-kokonut-cta" to="/cadastro" text="Criar minha conta" hoverText="Escolher meu perfil" />
+            </div>
           </div>
         </section>
       </main>
