@@ -8,7 +8,6 @@ import BrandLogo from '../../components/BrandLogo.jsx'
 import AnimatedContent from '../../components/AnimatedContent.jsx'
 import BorderGlow from '../../components/BorderGlow.jsx'
 import DriftWall from '../../components/DriftWall.jsx'
-import Grainient from '../../components/Grainient.jsx'
 import VariableProximity from '../../components/VariableProximity.jsx'
 import SlideTextButton from '../../components/kokonutui/slide-text-button.jsx'
 import { MarkerText, Mark } from '../../components/kokonutui/marker-text.jsx'
@@ -26,7 +25,6 @@ import './Landing.css'
 gsap.registerPlugin(useGSAP, ScrollTrigger)
 
 const currentYear = new Date().getFullYear()
-const GRAINIENT_COLORS = ['#111d20', '#0c493d', '#31d883']
 const DRIFT_ITEMS = [
   { title: 'Força', category: 'Musculação', image: landingCard2, accent: '#00d9a0' },
   { title: 'Técnica', category: 'Artes marciais', image: landingCard1, accent: '#14856c' },
@@ -74,23 +72,10 @@ function LandingPage() {
 
   return (
     <div className="landing-page">
-      <div className="landing-grainient-backdrop" aria-hidden="true">
-        <Grainient
-          colors={GRAINIENT_COLORS}
-          className="landing-grainient-canvas"
-          angle={145}
-          speed={0.78}
-          flow={0.48}
-          softness={0.88}
-          silk={0.12}
-          grainAmount={0.035}
-          grainAnimated
-          interactive
-          clickSwirl={false}
-          intro={false}
-          lightMode={false}
-          dpr={1.25}
-        />
+      <div className="landing-hero-background" aria-hidden="true">
+        <DotField className="landing-hero-dot-field" spacing={19} interactive={false} seed={7}>
+          {null}
+        </DotField>
       </div>
 
       <a className="landing-skip-link" href="#conteudo">Pular para o conteúdo</a>
@@ -174,6 +159,7 @@ function LandingPage() {
           </BackgroundPaths>
           <div className="landing-container landing-practice-grid">
             <AnimatedContent className="landing-section-intro" distance={16} duration={0.7} initialOpacity={0.08}>
+              <p className="landing-practice-eyebrow">PARA PROFISSIONAIS</p>
               <h2 id="landing-practice-title">Mais foco no aluno. Menos rotina dispersa.</h2>
               <MarkerText className="landing-practice-intro-marker">
                 <p>A DESHI reúne <Mark type="underline" color="#14856c">programas e registros</Mark> em uma rotina só, você prepara cada treino, acompanha o que foi executado e sabe por onde continuar.</p>
