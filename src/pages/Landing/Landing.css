@@ -329,7 +329,9 @@
   color: #f3f7f5;
 }
 
-.landing-student-grainient { position: absolute !important; z-index: -1; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.landing-student-dot-field { position: absolute !important; z-index: -1; inset: 0; width: 100%; height: 100%; min-height: 0 !important; overflow: hidden !important; background: transparent !important; color: rgb(116 218 177 / 55%) !important; pointer-events: none; }
+.landing-student-dot-field > div { pointer-events: none; }
+.landing-student-dot-field canvas { opacity: .72 !important; }
 .landing-student-content { position: relative; z-index: 1; }
 .landing-student-heading { max-width: 53rem; margin: 0 auto clamp(2.5rem, 5vw, 4rem); text-align: center; }
 .landing-student-eyebrow { margin: 0 0 .8rem; color: #8ce7c7; font-size: .72rem; font-weight: var(--font-weight-bold); letter-spacing: .13em; }
@@ -363,7 +365,8 @@
 .landing-student-card--history .landing-student-card-image img { object-position: 74% 42%; }
 .landing-student-card:hover .landing-student-card-image img { transform: scale(1.025); }
 
-.landing-how { padding: clamp(4.5rem, 9vw, 8rem) 0; background: #edf4ef; color: #14392f; }
+.landing-how { position: relative; isolation: isolate; overflow: hidden; padding: clamp(4.5rem, 9vw, 8rem) 0; background: #e8f3ec; color: #14392f; }
+.landing-how-paths { position: absolute !important; z-index: -1; inset: 0; width: 100%; min-height: 100% !important; height: 100%; pointer-events: none; background: transparent !important; color: #14856c; }
 .landing-how-content { max-width: 82rem; }
 .landing-how-heading { max-width: 42rem; margin: 0 auto; text-align: center; }
 .landing-how-eyebrow { color: #237356; font-size: .68rem; font-weight: var(--font-weight-bold); letter-spacing: .16em; text-transform: uppercase; }
@@ -375,11 +378,11 @@
 .landing-journey-track, .landing-journey-progress { fill: none; stroke-linecap: round; stroke-linejoin: round; }
 .landing-journey-track { stroke: #c8d9d0; stroke-width: 3; stroke-dasharray: 4 10; }
 .landing-journey-progress { stroke: #23835f; stroke-width: 3.5; opacity: 0; }
-.landing-journey-stop { fill: #edf4ef; stroke: #23835f; stroke-width: 3; }
+.landing-journey-stop { fill: #e8f3ec; stroke: #23835f; stroke-width: 3; }
 .landing-journey-walker-shadow { fill: #fff; stroke: #23835f; stroke-width: 1.5; }
 .landing-journey-shoe-sole { fill: #14392f; stroke: #14392f; stroke-width: 1.2; stroke-linejoin: round; }
 .landing-journey-shoe-upper { fill: #23835f; stroke: #14392f; stroke-width: .8; stroke-linejoin: round; }
-.landing-journey-shoe-detail { fill: none; stroke: #edf4ef; stroke-width: 1.1; stroke-linecap: round; }
+.landing-journey-shoe-detail { fill: none; stroke: #e8f3ec; stroke-width: 1.1; stroke-linecap: round; }
 .landing-journey-steps { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: clamp(1.25rem, 4vw, 4.5rem); margin: 0; padding: 10.3rem 0 0; list-style: none; }
 .landing-journey-steps li { min-width: 0; }
 .landing-step-index { display: inline-block; color: #237356; font-family: var(--font-family-secondary); font-size: clamp(2rem, 3vw, 2.8rem); font-weight: var(--font-weight-bold); letter-spacing: -.06em; line-height: 1; }

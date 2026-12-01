@@ -4,7 +4,6 @@ import { Link } from 'react-router-dom'
 import { gsap } from 'gsap'
 import { useGSAP } from '@gsap/react'
 import { ScrollTrigger } from 'gsap/ScrollTrigger'
-import { MotionPathPlugin } from 'gsap/MotionPathPlugin'
 import BrandLogo from '../../components/BrandLogo.jsx'
 import AnimatedContent from '../../components/AnimatedContent.jsx'
 import BorderGlow from '../../components/BorderGlow.jsx'
@@ -14,6 +13,7 @@ import VariableProximity from '../../components/VariableProximity.jsx'
 import SlideTextButton from '../../components/kokonutui/slide-text-button.jsx'
 import { MarkerText, Mark } from '../../components/kokonutui/marker-text.jsx'
 import BackgroundPaths from '../../components/kokonutui/background-paths.jsx'
+import DotField from '../../components/kokonutui/dot-field.jsx'
 import ScrollStack, { ScrollStackItem } from '../../components/ScrollStack.jsx'
 import landingCard1 from '../../assets/landing-cards/deshi-img-1.png'
 import landingCard2 from '../../assets/landing-cards/deshi-img-2.png'
@@ -23,7 +23,7 @@ import landingCard5 from '../../assets/landing-cards/deshi-img-5.png'
 import landingCard6 from '../../assets/landing-cards/deshi-img-6.png'
 import './Landing.css'
 
-gsap.registerPlugin(useGSAP, ScrollTrigger, MotionPathPlugin)
+gsap.registerPlugin(useGSAP, ScrollTrigger)
 
 const currentYear = new Date().getFullYear()
 const GRAINIENT_COLORS = ['#111d20', '#0c493d', '#31d883']
@@ -47,32 +47,25 @@ function LandingPage() {
     }, (context) => {
       const isMobile = context.conditions.mobile
       const path = journeyRef.current?.querySelector(isMobile ? '.landing-journey-route--mobile .landing-journey-track' : '.landing-journey-route--desktop .landing-journey-track')
-      const walker = journeyRef.current?.querySelector('.landing-journey-walker')
+      const walker = path?.closest('svg')?.querySelector('.landing-journey-walker')
       const progress = journeyRef.current?.querySelector(isMobile ? '.landing-journey-progress--mobile' : '.landing-journey-progress--desktop')
       if (!path || !walker || !progress) return
 
       const pathLength = path.getTotalLength()
-      gsap.set(progress, { strokeDasharray: pathLength, strokeDashoffset: pathLength })
-      gsap.set(walker, { motionPath: { path, align: path, alignOrigin: [0.5, 0.5], start: 0, end: 0 } })
-      gsap.to(walker, {
-        motionPath: { path, align: path, alignOrigin: [0.5, 0.5], start: 0, end: 1 },
-        ease: 'none',
-        scrollTrigger: {
-          trigger: journeyRef.current,
-          start: 'top 72%',
-          end: 'bottom 55%',
-          scrub: 0.6
-        }
-      })
-      gsap.to(progress, {
-        strokeDashoffset: 0,
-        ease: 'none',
-        scrollTrigger: {
-          trigger: journeyRef.current,
-          start: 'top 72%',
-          end: 'bottom 55%',
-          scrub: 0.6
-        }
+      progress.setAttribute('stroke-dasharray', pathLength)
+      const drawJourney = (amount) => {
+        const point = path.getPointAtLength(pathLength * amount)
+        walker.setAttribute('transform', `translate(${point.x} ${point.y})`)
+        progress.setAttribute('stroke-dashoffset', pathLength * (1 - amount))
+      }
+
+      drawJourney(0)
+      ScrollTrigger.create({
+        trigger: journeyRef.current,
+        start: 'top 72%',
+        end: 'bottom 55%',
+        onUpdate: (self) => drawJourney(self.progress),
+        onRefresh: (self) => drawJourney(self.progress)
       })
     })
 
@@ -219,22 +212,9 @@ function LandingPage() {
         </section>
 
         <section className="landing-student" id="alunos" aria-labelledby="landing-student-title">
-          <Grainient
-            className="landing-student-grainient"
-            colors={['#0d382f', '#103c32', '#164338']}
-            angle={145}
-            speed={0.08}
-            flow={0.14}
-            softness={0.96}
-            silk={0.04}
-            grainAmount={0.012}
-            grainAnimated={false}
-            interactive={false}
-            clickSwirl={false}
-            intro={false}
-            lightMode={false}
-            dpr={1.25}
-          />
+          <DotField className="landing-student-dot-field" spacing={19} interactive={false} seed={14}>
+            {null}
+          </DotField>
           <div className="landing-container landing-student-content">
             <header className="landing-student-heading">
               <p className="landing-student-eyebrow">PARA QUEM TREINA</p>
@@ -272,6 +252,9 @@ function LandingPage() {
         </section>
 
         <section className="landing-how" id="como-funciona" aria-labelledby="landing-how-title">
+          <BackgroundPaths className="landing-how-paths" count={27} spread={0.52} angle={-8} speed={0.28} interactive={false}>
+            {null}
+          </BackgroundPaths>
           <div className="landing-container landing-how-content">
             <header className="landing-how-heading">
               <span className="landing-how-eyebrow">Como funciona</span>
