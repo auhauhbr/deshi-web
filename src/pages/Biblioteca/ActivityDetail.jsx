@@ -68,7 +68,12 @@ export default function ActivityDetailPage() {
                 ? <ExerciseMedia src={activity.midiaUrl} alt={`Demonstração de ${activity.nome}`} className="activity-detail-video" autoPlay loop controls fallback={<div className="activity-detail-no-media"><Dumbbell size={25} aria-hidden="true" /><p>Não foi possível reproduzir esta mídia.</p></div>} />
                 : <div className="activity-detail-no-media"><Dumbbell size={25} aria-hidden="true" /><p>Vídeo não disponível para esta atividade.</p></div>}
             </div>
-            <div className="activity-detail-media__caption"><span><span className="activity-detail-media__live" aria-hidden="true" />Demonstração do movimento</span><span>{activity.midiaUrl ? 'Vídeo de demonstração' : 'Sem mídia cadastrada'}</span></div>
+            <div className="activity-detail-media__caption">
+              <span><span className="activity-detail-media__live" aria-hidden="true" />Demonstração do movimento</span>
+              {activity.origem === 'PADRAO' && /\/media\/catalogo\/(supino-reto|agachamento-livre)\.webm$/.test(activity.midiaUrl ?? '')
+                ? <a href="/media/catalogo/creditos.html" target="_blank" rel="noopener noreferrer">Créditos do vídeo</a>
+                : <span>{activity.midiaUrl ? 'Vídeo de demonstração' : 'Sem mídia cadastrada'}</span>}
+            </div>
           </div>
 
           <section className="activity-detail-information" aria-label="Informações do exercício">
