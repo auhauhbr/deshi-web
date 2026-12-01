@@ -7,6 +7,7 @@ import StudentButton from '../../components/StudentButton.jsx'
 import HelpfulRating from '../../components/kokonutui/helpful-rating.jsx'
 import StudentHeader from '../../components/StudentHeader.jsx'
 import ExerciseMedia from '../../components/ExerciseMedia.jsx'
+import { sessionActivityMedia } from '../../utils/catalogMedia.js'
 import ExecutionUnits from './ExecutionUnits.jsx'
 import SessionReport from '../Reports/SessionReport.jsx'
 import { terminalSession } from '../Reports/reportMetrics.js'
@@ -399,7 +400,7 @@ function SessionDetails({ sessionId, programId }) {
                     })}
                   >
                     <ExerciseMedia
-                      src={activity.midiaUrl}
+                      src={sessionActivityMedia(activity)}
                       alt={`Demonstração de ${activity.nome || `atividade ${index + 1}`}`}
                       className="session-activity-thumbnail"
                       preview
