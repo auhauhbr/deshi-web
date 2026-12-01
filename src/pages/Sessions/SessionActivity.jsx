@@ -81,19 +81,34 @@ function SessionActivity({ sessionId, activityId }) {
   const restDiff = restTarget == null ? null : Math.floor(restMs / 1000) - restTarget
   const clockValue = resting ? restTarget == null ? restMs : Math.abs(restDiff) * 1000 : activity.status === 'PAUSED' ? activityPauseMs : durationMs
   const unitName = plan.round ? 'round' : plan.counted ? 'série' : 'atividade'
+  const unitOrdinal = plan.round ? `Round ${number}` : `Série ${number}`
+  const unitArticle = plan.round ? 'o' : 'a'
+  const followingUnit = plan.round ? 'o próximo round' : 'a próxima série'
   const label = activity.nome || 'Atividade'
   const actions = {
-    PENDING: ['Iniciar atividade', startActivity],
-    IN_PROGRESS: ['Pausar atividade', pauseActivity],
-    PAUSED: ['Retomar atividade', resumeActivity],
-    RESTING: [plan.round ? 'Iniciar próximo round' : 'Iniciar próxima série', endActivityRest],
+    PENDING: { label: 'Iniciar atividade', hint: 'Toque para iniciar', run: startActivity },
+    IN_PROGRESS: { label: 'Pausar atividade', hint: 'Toque para pausar', run: pauseActivity },
+    PAUSED: { label: 'Retomar atividade', hint: 'Toque para retomar', run: resumeActivity },
+    RESTING: {
+      label: plan.round ? 'Iniciar próximo round' : 'Iniciar próxima série',
+      hint: `Toque para iniciar ${followingUnit}`,
+      run: endActivityRest,
+    },
   }
   const action = actions[activity.status]
+  const statusLabel = preview ? 'Prévia' : paused ? 'Treino pausado' : {
+    PENDING: sessionEnded ? 'Atividade não realizada' : 'Pronta',
+    IN_PROGRESS: 'Em execução',
+    PAUSED: 'Pausada',
+    RESTING: 'Descanso',
+    COMPLETED: 'Atividade concluída',
+    INCOMPLETE: 'Atividade incompleta',
+  }[activity.status]
   const next = session.activities.find((item) => item.order > activity.order && item.status !== 'COMPLETED')
 
   function tap() {
     if (!action || !accessible || correctionActive) return
-    void change(() => action[1](sessionId, activityId))
+    void change(() => action.run(sessionId, activityId))
   }
 
   function openNext() {
@@ -143,94 +158,102 @@ function SessionActivity({ sessionId, activityId }) {
   const fieldToEdit = editable.find(field => field.chave === sheet)
   const currentRevision = latest?.updatedAt ?? latest?.executedAt
   const staleCorrection = correctionActive && correction.revision !== currentRevision
-  const noLoad = !latest && running && editable.some(field => field.chave === 'cargaKg') && !Object.hasOwn(activity.prescribed ?? {}, 'cargaKg')
   const programModality = session.modalityId ?? state?.program?.modalidadeId
+  const showGesture = !preview && !sessionEnded && action && !correctionActive && !paused
 
   return <main className="activity-player-page">
+    <div className="activity-player-backdrop">
+      <ExerciseMedia src={activity.midiaUrl} alt={`Demonstração de ${label}`} className="activity-demonstration"
+        shouldPlay={preview || live && (running || activity.status === 'PENDING')} interactive={false} loop
+        fallback={<div className="activity-player-no-media" role="img" aria-label="Demonstração indisponível">
+          <ModalityIcon modalityId={programModality} size={64} aria-hidden="true" />
+        </div>} />
+    </div>
     <header className="activity-player-header">
       <button type="button" className="activity-player-back" onClick={back} aria-label="Voltar à sessão"><ArrowLeft /></button>
       <span>Atividade {activity.order} de {session.activities.length}</span>
     </header>
 
     <section className="activity-player-main" aria-labelledby="activity-player-name">
-      <h1 id="activity-player-name">{label}</h1>
-      <div className="activity-player-backdrop">
-        <ExerciseMedia src={activity.midiaUrl} alt={`Demonstração de ${label}`} className="activity-demonstration"
-          shouldPlay={preview || live && (running || activity.status === 'PENDING')} loop
-          fallback={<div className="activity-player-no-media" role="img" aria-label="Demonstração indisponível">
-            <ModalityIcon modalityId={programModality} size={56} aria-hidden="true" />
-          </div>} />
+      <div className="activity-player-stage" data-gesture={Boolean(showGesture)} data-hold={Boolean(showGesture && running)}>
+        <div className="activity-player-title">
+          <p className="activity-player-status" role="status">{statusLabel}</p>
+          <h1 id="activity-player-name">{label}</h1>
+        </div>
+        {!preview && !terminal && !sessionEnded && <div className="activity-player-clock" aria-live="off">
+          <strong>{resting && restDiff > 0 ? '+' : ''}{clock(clockValue)}</strong>
+          {resting && restTarget != null && <small>{restDiff > 0 ? 'Descanso extra · ' : restDiff === 0 ? 'Meta atingida · ' : ''}
+            Meta {clock(restTarget * 1000)} · realizado {clock(restMs)}</small>}
+          {plan.counted && <small>{resting ? 'A seguir · ' : ''}{unitOrdinal} de {plan.count}</small>}
+        </div>}
+        {showGesture && <SessionGesture label={action.label} hint={action.hint}
+          holdHint={running ? `Segure para concluir ${unitArticle} ${unitName}` : undefined}
+          disabled={!accessible || Boolean(fieldToEdit)} busy={busy} onTap={tap} onHold={running ? confirmUnit : undefined} />}
       </div>
 
-      {!preview && !terminal && <div className="activity-player-clock" aria-live="off">
-        <strong>{resting && restDiff > 0 ? '+' : ''}{clock(clockValue)}</strong>
-        <span>{resting ? restDiff !== null && restDiff >= 0 ? 'Meta atingida · descanso adicional' : 'Descanso'
-          : paused || activity.status === 'PAUSED' ? 'Pausada' : 'Execução'}</span>
-        {resting && restTarget != null && <small>Meta {clock(restTarget * 1000)} · realizado {clock(restMs)}</small>}
-        {!resting && plan.counted && <small>{unitName} {Math.min(number, plan.count)} de {plan.count}</small>}
-      </div>}
+      <div className="activity-player-panel">
+        {preview && <dl className="activity-metric-cards" aria-label="Metas prescritas">
+          {Object.entries(activity.prescribed ?? {}).filter(([key]) => Object.hasOwn(METRICAS_ATIVIDADE, key)).map(([key, value]) => {
+            const { label, unidade } = METRICAS_ATIVIDADE[key]
+            return <div className="activity-metric-card" key={key}><dt>{label}</dt><dd>{value} {UNIDADES_ATIVIDADE[unidade]}</dd></div>
+          })}
+        </dl>}
 
-      {preview && <dl className="activity-metric-cards" aria-label="Metas prescritas">
-        {Object.entries(activity.prescribed ?? {}).filter(([key]) => Object.hasOwn(METRICAS_ATIVIDADE, key)).map(([key, value]) => {
-          const { label, unidade } = METRICAS_ATIVIDADE[key]
-          return <div className="activity-metric-card" key={key}><dt>{label}</dt><dd>{value} {UNIDADES_ATIVIDADE[unidade]}</dd></div>
-        })}
-      </dl>}
+        {!preview && !terminal && fields && editable.length > 0 && <>
+          {(correctionActive || resting) && <p className="activity-inline-note">
+            {correctionActive ? `Corrigindo ${unitName} ${latest.number}` : `Valores para ${followingUnit}`}
+          </p>}
+          <div className="activity-metric-cards" role="group" aria-label={correctionActive ? 'Corrigir registro anterior' : 'Valores preparados'}>
+          {editable.map(field => {
+            const { chave, unidade } = field
+            const entry = entries[chave]
+            const prescribed = activity.prescribed?.[chave]
+            const unit = ['kg', 'm', 's'].includes(unidade) ? ' ' + UNIDADES_ATIVIDADE[unidade] : ''
+            return <button type="button" className="activity-metric-card" key={chave} disabled={!accessible || staleCorrection} onClick={() => setSheet(chave)}
+              aria-label={'Ajustar ' + METRICAS_ATIVIDADE[chave].label}>
+              <small>{METRICAS_ATIVIDADE[chave].label}</small>
+              <strong>{entry?.trim() ? entry + unit : measuredField(field) ? 'Cronômetro' : 'Em aberto'}</strong>
+              <span>{prescribed !== undefined ? 'Meta ' + prescribed + unit : 'Sem meta prescrita'}</span>
+            </button>
+          })}
+          </div>
+        </>}
+        {!preview && !terminal && !fields && !fieldResult?.error && <p role="status">Carregando métricas…</p>}
+        {fieldResult?.error && !snapshot && <StudentButton variant="secondary" onClick={() => setAttempt(value => value + 1)}>Tentar carregar métricas</StudentButton>}
+        {paused && <p className="activity-inline-note">Treino pausado · retome na tela da sessão.</p>}
+        {message && <p className="activity-inline-note" role="alert">{message}</p>}
+        {!preview && !verified && message && <StudentButton variant="secondary" onClick={() => void refresh()}>Conferir sessão</StudentButton>}
 
-      {!preview && !terminal && fields && editable.length > 0 && <>
-        <p className="activity-inline-note">{correctionActive ? 'Corrigindo a unidade anterior' :
-          latest && draft?.number !== number ? 'Valores da unidade anterior para confirmar' : 'Valores para confirmar'}</p>
-        <div className="activity-metric-cards" aria-label={correctionActive ? 'Corrigir registro anterior' : 'Valores preparados'}>
-        {editable.map(field => {
-          const { chave, unidade } = field
-          const entry = entries[chave]
-          const prescribed = activity.prescribed?.[chave]
-          const unit = ['kg', 'm', 's'].includes(unidade) ? ' ' + UNIDADES_ATIVIDADE[unidade] : ''
-          return <button type="button" className="activity-metric-card" key={chave} disabled={!accessible || staleCorrection} onClick={() => setSheet(chave)}
-            aria-label={'Ajustar ' + METRICAS_ATIVIDADE[chave].label}>
-            <small>{METRICAS_ATIVIDADE[chave].label}</small>
-            <strong>{entry?.trim() ? entry + unit : measuredField(field) ? 'Cronômetro' : 'Em aberto'}</strong>
-            <span>{prescribed !== undefined ? 'Meta ' + prescribed + unit : 'Sem meta prescrita'}</span>
-          </button>
-        })}
-        </div>
-      </>}
-      {noLoad && <p className="activity-inline-note">Carga em aberto neste exercício.</p>}
-      {!preview && !terminal && !fields && !fieldResult?.error && <p role="status">Carregando métricas…</p>}
-      {fieldResult?.error && !snapshot && <StudentButton variant="secondary" onClick={() => setAttempt(value => value + 1)}>Tentar carregar métricas</StudentButton>}
-      {paused && <p className="activity-inline-note">Treino pausado · retome na tela da sessão.</p>}
-      {message && <p className="activity-inline-note" role="alert">{message}</p>}
-      {!preview && !verified && message && <StudentButton variant="secondary" onClick={() => void refresh()}>Conferir sessão</StudentButton>}
+        {showGesture && (running || resting && latest?.status) && <div className="activity-controls">
+          {running && <StudentButton variant="secondary" disabled={!accessible} onClick={confirmUnit}>
+            {plan.counted ? `Registrar ${unitName}` : 'Concluir atividade'}
+          </StudentButton>}
+          {resting && latest?.status && <StudentButton variant="secondary" disabled={!accessible} onClick={beginCorrection}>Corrigir {unitName} anterior</StudentButton>}
+        </div>}
+        {correctionActive && <div className="activity-controls">
+          <StudentButton variant="secondary" onClick={() => setCorrection(null)}>Cancelar correção</StudentButton>
+          <StudentButton onClick={confirmCorrection} disabled={!accessible || staleCorrection}>Salvar correção</StudentButton>
+          {staleCorrection && <p role="alert">O registro mudou. Feche a correção e abra novamente.</p>}
+        </div>}
 
-      {!preview && !sessionEnded && action && !correctionActive && <div className="activity-controls">
-        <SessionGesture label={action[0]} disabled={!accessible} onTap={tap} onHold={running ? confirmUnit : undefined} />
-        {running && <StudentButton variant="secondary" disabled={!accessible} onClick={confirmUnit}>
-          {plan.counted ? `Registrar ${unitName}` : 'Concluir atividade'}
-        </StudentButton>}
-        {resting && latest?.status && <StudentButton variant="secondary" disabled={!accessible} onClick={beginCorrection}>Corrigir {unitName} anterior</StudentButton>}
-      </div>}
-      {correctionActive && <div className="activity-controls">
-        <StudentButton variant="secondary" onClick={() => setCorrection(null)}>Cancelar correção</StudentButton>
-        <StudentButton onClick={confirmCorrection} disabled={!accessible || staleCorrection}>Salvar correção</StudentButton>
-        {staleCorrection && <p role="alert">O registro mudou. Feche a correção e abra novamente.</p>}
-      </div>}
-
-      {sessionEnded && activity.status === 'PENDING' && <p role="status">Atividade não realizada</p>}
-      {terminal && <>
-        <p role="status">{activity.status === 'COMPLETED' ? 'Atividade concluída' : 'Atividade incompleta'}</p>
-        <ExecutionUnits activity={activity} />
-        {live && <StudentButton onClick={openNext} disabled={!verified || busy}>{next ? 'Próxima atividade' : 'Revisar sessão'}</StudentButton>}
-        {live && <details className="activity-observation">
-          <summary>Observação para seu profissional</summary>
-          <form onSubmit={async (event) => {
-            event.preventDefault()
-            if (observation.trim() && await change(() => addSessionObservation(sessionId, activityId, observation.trim()))) setObservation('')
-          }}>
-            <textarea aria-label="Observação" rows={2} maxLength={2000} value={observation} onChange={event => setObservation(event.target.value)} />
-            <StudentButton type="submit" disabled={!verified || busy || !observation.trim()}>Salvar observação</StudentButton>
-          </form>
-        </details>}
-      </>}
+        {terminal && <>
+          {live && <div className="activity-controls"><StudentButton onClick={openNext} disabled={!verified || busy}>{next ? 'Próxima atividade' : 'Revisar sessão'}</StudentButton></div>}
+          {units.length > 0 && <details className="activity-observation">
+            <summary>Ver registros</summary>
+            <ExecutionUnits activity={activity} />
+          </details>}
+          {live && <details className="activity-observation">
+            <summary>Observação para seu profissional</summary>
+            <form onSubmit={async (event) => {
+              event.preventDefault()
+              if (observation.trim() && await change(() => addSessionObservation(sessionId, activityId, observation.trim()))) setObservation('')
+            }}>
+              <textarea aria-label="Observação" rows={2} maxLength={2000} value={observation} onChange={event => setObservation(event.target.value)} />
+              <StudentButton type="submit" disabled={!verified || busy || !observation.trim()}>Salvar observação</StudentButton>
+            </form>
+          </details>}
+        </>}
+      </div>
       {fieldToEdit && <MetricAdjustment field={fieldToEdit} initial={entries[sheet]} onSave={editValue} onClose={() => setSheet(null)} />}
     </section>
   </main>
