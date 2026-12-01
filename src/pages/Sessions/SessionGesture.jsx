@@ -1,12 +1,13 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useId, useRef, useState } from 'react'
 
 const holdMs = 600
 const movementLimit = 12
 
-export default function SessionGesture({ label, disabled, onTap, onHold }) {
+export default function SessionGesture({ label, hint, holdHint, disabled, busy, onTap, onHold }) {
   const press = useRef(null)
   const [holding, setHolding] = useState(false)
   const [ready, setReady] = useState(false)
+  const hintId = useId()
 
   const cancel = useCallback(() => {
     if (!press.current) return
@@ -37,7 +38,7 @@ export default function SessionGesture({ label, disabled, onTap, onHold }) {
 
   function start(event) {
     if (disabled || press.current || !event.isPrimary || event.button !== 0) return
-    const pressInfo = { id: event.pointerId, x: event.clientX, y: event.clientY, since: performance.now(), timer: null }
+    const pressInfo = { id: event.pointerId, x: event.clientX, y: event.clientY, since: performance.now(), label, timer: null }
     press.current = pressInfo
     event.currentTarget.setPointerCapture(event.pointerId)
     if (onHold) {
@@ -56,7 +57,7 @@ export default function SessionGesture({ label, disabled, onTap, onHold }) {
     const held = performance.now() - info.since >= holdMs
     const outside = moved(event, info)
     cancel()
-    if (disabled || outside) return
+    if (disabled || outside || info.label !== label) return
     if (!held) onTap()
     else if (onHold) {
       if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) navigator.vibrate?.(25)
@@ -64,8 +65,8 @@ export default function SessionGesture({ label, disabled, onTap, onHold }) {
     }
   }
 
-  return <button type="button" className="activity-gesture" disabled={disabled} data-holding={holding}
-    aria-label={label} onPointerDown={start} onPointerUp={finish}
+  return <button type="button" className="activity-gesture" disabled={disabled} data-holding={holding} data-ready={ready}
+    aria-label={label} aria-describedby={hintId} onPointerDown={start} onPointerUp={finish}
     onPointerMove={(event) => { if (press.current?.id === event.pointerId && moved(event, press.current)) cancel() }}
     onPointerCancel={cancel} onLostPointerCapture={cancel} onBlur={cancel}
     onContextMenu={(event) => { if (press.current) event.preventDefault() }}
@@ -73,8 +74,10 @@ export default function SessionGesture({ label, disabled, onTap, onHold }) {
       // A ação de ponteiro já foi decidida no release. O click sem ponteiro mantém teclado e tecnologia assistiva.
       if (event.detail === 0 && !event.nativeEvent.pointerType) onTap()
     }}>
-    <strong>{label}</strong>
-    {onHold && <small>{ready ? 'Solte para registrar' : 'Segure para registrar'}</small>}
-    <span className="activity-hold-progress" aria-hidden="true" />
+    <span className="activity-gesture-hint" id={hintId}>
+      <strong>{busy ? 'Atualizando…' : ready ? 'Solte para concluir' : hint}</strong>
+      {holdHint && !ready && !busy && <small>{holdHint}</small>}
+      <span className="activity-hold-progress" aria-hidden="true" />
+    </span>
   </button>
 }
