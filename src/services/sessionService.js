@@ -50,7 +50,7 @@ export async function getProfessionalSession(sessionId, signal) {
 }
 
 export async function registerExecution(sessionId, execution) {
-  const { data } = await api.post(`/sessions/${sessionId}/executions`, execution)
+  const { data } = await api.post(`/sessions/${sessionId}/executions`, execution, { skipGlobalLoading: true })
 
   return data
 }
@@ -58,6 +58,8 @@ export async function registerExecution(sessionId, execution) {
 async function sendActivityAction(sessionId, activityId, action) {
   const { data } = await api.post(
     `/sessions/${sessionId}/activities/${activityId}/${action}`,
+    undefined,
+    { skipGlobalLoading: true },
   )
 
   return data
