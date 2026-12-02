@@ -15,6 +15,15 @@ const DEFAULT_ITEMS = [
 const prefersReducedMotion = () =>
   typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
+const prefersLowPower = () => {
+  if (typeof window === 'undefined') return false;
+  const cores = navigator.hardwareConcurrency;
+  const memory = navigator.deviceMemory;
+  return (Number.isFinite(cores) && cores <= 4) ||
+    (Number.isFinite(memory) && memory <= 4) ||
+    navigator.connection?.saveData === true;
+};
+
 const columnFactor = (index, variance) => {
   const pseudo = ((index * 0.6180339887 + 0.35) % 1) * 2 - 1;
   return 1 + variance * pseudo;
@@ -66,9 +75,9 @@ const DriftWall = ({
   const [reduced, setReduced] = useState(false);
 
   useEffect(() => {
-    setReduced(prefersReducedMotion());
+    setReduced(prefersReducedMotion() || prefersLowPower());
     const mq = window.matchMedia('(prefers-reduced-motion: reduce)');
-    const onChange = e => setReduced(e.matches);
+    const onChange = e => setReduced(e.matches || prefersLowPower());
     mq.addEventListener('change', onChange);
     return () => mq.removeEventListener('change', onChange);
   }, []);
@@ -123,7 +132,18 @@ const DriftWall = ({
   );
 
   useEffect(() => {
+    const container = containerRef.current;
+    if (!container) return undefined;
+    let visible = false;
+    let frame = 0;
+    const stop = () => {
+      if (frame) cancelAnimationFrame(frame);
+      frame = 0;
+      lastTsRef.current = null;
+    };
     const animate = ts => {
+      frame = 0;
+      if (!visible || document.hidden) return;
       if (lastTsRef.current === null) lastTsRef.current = ts;
       const dt = Math.min(0.05, Math.max(0, ts - lastTsRef.current) / 1000);
       lastTsRef.current = ts;
@@ -161,14 +181,24 @@ const DriftWall = ({
         }
       }
 
-      rafRef.current = requestAnimationFrame(animate);
+      if (!reduced) frame = requestAnimationFrame(animate);
     };
-
-    rafRef.current = requestAnimationFrame(animate);
+    const observer = new IntersectionObserver(([entry]) => {
+      visible = entry.isIntersecting;
+      if (visible && !document.hidden && !frame) frame = requestAnimationFrame(animate);
+      if (!visible) stop();
+    }, { rootMargin: '80px' });
+    const onVisibilityChange = () => {
+      if (document.hidden) stop();
+      else if (visible && !frame) frame = requestAnimationFrame(animate);
+    };
+    observer.observe(container);
+    document.addEventListener('visibilitychange', onVisibilityChange);
     return () => {
-      if (rafRef.current) cancelAnimationFrame(rafRef.current);
+      observer.disconnect();
+      document.removeEventListener('visibilitychange', onVisibilityChange);
+      stop();
       rafRef.current = null;
-      lastTsRef.current = null;
     };
   }, [baseVelocities, columnMeta, pauseOnHover, parallax, reduced, applyPlaneTransform]);
 
