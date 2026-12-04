@@ -5,7 +5,6 @@ import { gsap } from 'gsap'
 import { useGSAP } from '@gsap/react'
 import { ScrollTrigger } from 'gsap/ScrollTrigger'
 import BrandLogo from '../../components/BrandLogo.jsx'
-import AnimatedContent from '../../components/AnimatedContent.jsx'
 import BorderGlow from '../../components/BorderGlow.jsx'
 import DriftWall from '../../components/DriftWall.jsx'
 import VariableProximity from '../../components/VariableProximity.jsx'
@@ -158,14 +157,14 @@ function LandingPage() {
             {null}
           </BackgroundPaths>
           <div className="landing-container landing-practice-grid">
-            <AnimatedContent className="landing-section-intro" distance={16} duration={0.7} initialOpacity={0.08}>
+            <div className="landing-section-intro">
               <p className="landing-practice-eyebrow">PARA PROFISSIONAIS</p>
               <h2 id="landing-practice-title">Mais foco no aluno. Menos rotina dispersa.</h2>
               <MarkerText className="landing-practice-intro-marker">
                 <p>A DESHI reúne <Mark type="underline" color="#14856c">programas e registros</Mark> em uma rotina só, você prepara cada treino, acompanha o que foi executado e sabe por onde continuar.</p>
               </MarkerText>
-            </AnimatedContent>
-            <AnimatedContent className="landing-benefit-grid" distance={18} duration={0.72} initialOpacity={0.06} stagger={0.12}>
+            </div>
+            <div className="landing-benefit-grid">
               <BorderGlow className="landing-benefit landing-benefit--history" backgroundColor="#f8fbf8" borderRadius={16} glowRadius={22} edgeSensitivity={28} glowColor="151 66 54" colors={['#85d9ae', '#30b783', '#16734e']}>
                 <article className="landing-benefit-content">
                   <img className="landing-benefit-image" src="/assets/landing-cards/history.png" alt="Ilustração de uma profissional organizando o histórico de treino de um aluno" />
@@ -193,7 +192,7 @@ function LandingPage() {
                   </MarkerText>
                 </article>
               </BorderGlow>
-            </AnimatedContent>
+            </div>
           </div>
         </section>
 

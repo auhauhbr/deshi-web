@@ -423,9 +423,7 @@ export default function DotField({
       return;
     }
 
-    const reduceMotion = window.matchMedia(
-      "(prefers-reduced-motion: reduce)"
-    ).matches;
+    const shouldAnimate = false;
     const noise = createNoise(seed);
     const gap = Math.max(6, spacing);
     const size = { width: 0, height: 0, color: "" };
@@ -512,7 +510,7 @@ export default function DotField({
     };
 
     const start = () => {
-      if (!raf && visible && !reduceMotion) {
+      if (!raf && visible && shouldAnimate) {
         last = 0;
         raf = requestAnimationFrame(frame);
       }
@@ -539,6 +537,18 @@ export default function DotField({
     const resizeObserver = new ResizeObserver(redraw);
     resizeObserver.observe(canvas);
 
+    let onScreen = true;
+    const updateVisible = () => {
+      visible = onScreen && document.visibilityState === "visible";
+      if (visible) start();
+    };
+    const intersection = new IntersectionObserver(([entry]) => {
+      onScreen = entry.isIntersecting;
+      updateVisible();
+    });
+    intersection.observe(root);
+    document.addEventListener("visibilitychange", updateVisible);
+
     // Moving the window to a screen with another pixel ratio doesn't resize
     // the canvas, so watch the ratio too or the dots go soft.
     let dprQuery = null;
@@ -555,34 +565,12 @@ export default function DotField({
     };
     watchDpr();
 
-    // Stop drawing entirely while the field is scrolled away or the tab is
-    // in the background.
-    let onScreen = true;
-    const updateVisible = () => {
-      visible = onScreen && document.visibilityState === "visible";
-      if (visible) {
-        start();
-      }
-    };
-    const intersection = new IntersectionObserver(([entry]) => {
-      onScreen = entry.isIntersecting;
-      updateVisible();
-    });
-    intersection.observe(root);
-    document.addEventListener("visibilitychange", updateVisible);
-
-    // Follow light and dark mode without asking the app for a theme. Only
-    // checked while the field is on screen.
     const colorTimer = window.setInterval(() => {
-      if (!visible) {
-        return;
-      }
+      if (!visible) return;
       const next = getComputedStyle(canvas).color;
       if (next !== size.color) {
         size.color = next;
-        if (reduceMotion) {
-          draw(ctx, field, size, false);
-        }
+        if (!shouldAnimate) draw(ctx, field, size, false);
       }
     }, 500);
 
@@ -633,7 +621,7 @@ export default function DotField({
       }
       wake();
     };
-    if (interactive && !reduceMotion) {
+    if (interactive && shouldAnimate) {
       root.addEventListener("pointermove", onMove);
       root.addEventListener("pointerleave", onLeave);
       root.addEventListener("pointerdown", onDown);
@@ -642,10 +630,10 @@ export default function DotField({
     return () => {
       cancelAnimationFrame(raf);
       resizeObserver.disconnect();
-      dprQuery?.removeEventListener("change", onDpr);
       intersection.disconnect();
       document.removeEventListener("visibilitychange", updateVisible);
       window.clearInterval(colorTimer);
+      dprQuery?.removeEventListener("change", onDpr);
       root.removeEventListener("pointermove", onMove);
       root.removeEventListener("pointerleave", onLeave);
       root.removeEventListener("pointerdown", onDown);

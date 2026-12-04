@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { prefersLowPower } from '@/lib/performance';
 import './DriftWall.css';
 
 const DEFAULT_ITEMS = [
@@ -14,15 +15,6 @@ const DEFAULT_ITEMS = [
 
 const prefersReducedMotion = () =>
   typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-
-const prefersLowPower = () => {
-  if (typeof window === 'undefined') return false;
-  const cores = navigator.hardwareConcurrency;
-  const memory = navigator.deviceMemory;
-  return (Number.isFinite(cores) && cores <= 4) ||
-    (Number.isFinite(memory) && memory <= 4) ||
-    navigator.connection?.saveData === true;
-};
 
 const columnFactor = (index, variance) => {
   const pseudo = ((index * 0.6180339887 + 0.35) % 1) * 2 - 1;
