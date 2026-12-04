@@ -141,14 +141,12 @@ export default function BackgroundPaths({
     if (!(root && canvas && ctx)) {
       return;
     }
-    const reduceMotion = window.matchMedia(
-      "(prefers-reduced-motion: reduce)"
-    ).matches;
+    const shouldAnimate = false;
     const shape = {
       count,
       spread,
       slope: Math.tan((angle * Math.PI) / 180),
-      interactive: interactive && !reduceMotion,
+      interactive: interactive && shouldAnimate,
     };
     const perLayer = Math.max(1, Math.round(count / LAYERS.length));
     const total = perLayer * LAYERS.length;
@@ -157,7 +155,7 @@ export default function BackgroundPaths({
       height: 0,
       // Start mid-flow, so the first frame isn't the same every visit.
       time: 40,
-      drawn: new Array(total).fill(reduceMotion ? 1 : 0),
+      drawn: new Array(total).fill(shouldAnimate ? 0 : 1),
       pointer: { x: 0, y: 0, amount: 0, on: false },
     };
     let color = getComputedStyle(canvas).color;
@@ -208,7 +206,7 @@ export default function BackgroundPaths({
       }
     };
     const play = () => {
-      if (!raf && visible && !reduceMotion) {
+      if (!raf && visible && shouldAnimate) {
         last = performance.now();
         raf = requestAnimationFrame(loop);
       }
@@ -218,35 +216,26 @@ export default function BackgroundPaths({
     canvas.style.opacity = "1";
     const resizeObserver = new ResizeObserver(resize);
     resizeObserver.observe(canvas);
-    // A tab coming back must not wake a background that's scrolled away.
     let onScreen = true;
     const intersection = new IntersectionObserver(([entry]) => {
       onScreen = entry.isIntersecting;
       visible = onScreen && !document.hidden;
-      if (visible) {
-        play();
-      }
+      if (visible) play();
     });
     intersection.observe(root);
     const onVisibility = () => {
       visible = onScreen && !document.hidden;
-      if (visible) {
-        play();
-      }
+      if (visible) play();
     };
     document.addEventListener("visibilitychange", onVisibility);
-    // Follow theme changes, which only change the inherited text color.
     const colorTimer = window.setInterval(() => {
-      if (!visible) {
-        return;
-      }
+      if (!visible) return;
       const next = getComputedStyle(canvas).color;
       if (next !== color) {
         color = next;
         paint();
       }
     }, 500);
-
     const onMove = (event) => {
       if (event.pointerType !== "mouse" || !shape.interactive) {
         return;
@@ -261,8 +250,10 @@ export default function BackgroundPaths({
       frame.pointer.on = false;
       play();
     };
-    root.addEventListener("pointermove", onMove);
-    root.addEventListener("pointerleave", onLeave);
+    if (shouldAnimate) {
+      root.addEventListener("pointermove", onMove);
+      root.addEventListener("pointerleave", onLeave);
+    }
     play();
 
     return () => {
@@ -271,8 +262,10 @@ export default function BackgroundPaths({
       intersection.disconnect();
       document.removeEventListener("visibilitychange", onVisibility);
       window.clearInterval(colorTimer);
-      root.removeEventListener("pointermove", onMove);
-      root.removeEventListener("pointerleave", onLeave);
+      if (shouldAnimate) {
+        root.removeEventListener("pointermove", onMove);
+        root.removeEventListener("pointerleave", onLeave);
+      }
     };
   }, [count, spread, angle, speed, interactive]);
 
